@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
@@ -48,11 +49,12 @@ String number_text(double value)
     return error == std::errc() ? String(text.data(), static_cast<std::size_t>(end - text.data())) : String();
 }
 
+// from_chars reads "nan" and "inf" as well, and neither is a number for a design.
 bool parse(const String &text, double &value)
 {
     const std::string s = text.trim().toStdString();
     const auto [end, error] = std::from_chars(s.data(), s.data() + s.size(), value);
-    return !s.empty() && error == std::errc() && end == s.data() + s.size();
+    return !s.empty() && error == std::errc() && end == s.data() + s.size() && std::isfinite(value);
 }
 
 bool parse(const String &text, std::uint32_t &value)

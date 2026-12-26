@@ -269,13 +269,19 @@ ADLPLUG_TEST(resampling_settings)
     CHECK(Resampling_Settings::from_properties(largest.to_properties()) == largest);
 
     // A project from before there was a choice has none of it, and gets the
-    // defaults. A field that is no value of its kind keeps its default as well.
+    // defaults. A field that is no value of its kind keeps its default as well,
+    // and "nan" and "inf" are none, though from_chars reads them.
     CHECK(Resampling_Settings::from_properties(PropertySet()) == Resampling_Settings{});
     PropertySet odd = Resampling_Settings{}.to_properties();
     odd.setValue("method", "shiny");
     odd.setValue("bandwidth", "0.9x");
     odd.setValue("taps", "-3");
     odd.setValue("max_taps", "4294967296");
+    odd.setValue("attenuation_db", "nan");
+    odd.setValue("passband_ripple_db", "inf");
+    odd.setValue("phase_floor_db", "-inf");
+    CHECK(Resampling_Settings::from_properties(odd) == Resampling_Settings{});
+    odd.setValue("bandwidth", "nan");
     CHECK(Resampling_Settings::from_properties(odd) == Resampling_Settings{});
 }
 

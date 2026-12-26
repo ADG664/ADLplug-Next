@@ -9,6 +9,7 @@
 #include "resampling_settings.h"
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <system_error>
@@ -28,7 +29,8 @@ String exact_text(double value)
 }
 
 // Reads what exact_text() wrote, or anything else that is all a number; a value
-// that is not one leaves `value` as it was, which is the default.
+// that is not one leaves `value` as it was, which is the default. from_chars
+// reads "nan" and "inf" too, and neither is a number that a design can have.
 void read_number(const PropertySet &set, const char *key, double &value)
 {
     if (!set.containsKey(key))
@@ -36,7 +38,7 @@ void read_number(const PropertySet &set, const char *key, double &value)
     const std::string text = set.getValue(key).toStdString();
     double read = 0.0;
     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), read);
-    if (error == std::errc() && end == text.data() + text.size())
+    if (error == std::errc() && end == text.data() + text.size() && std::isfinite(read))
         value = read;
 }
 
