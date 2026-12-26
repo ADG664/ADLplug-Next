@@ -24,16 +24,18 @@ set -euo pipefail
 llvm_major=23
 
 # Windows, macOS and the AlmaLinux container: LLVM's release archives. LLVM
-# released 23.1.6 on 2026-11-17 without an archive for macOS, which it had for
-# 23.1.5 (none as of 2026-11-28): macOS stays on 23.1.5 until there is one.
-llvm_release=23.1.6
+# has released no archive for macOS since 23.1.5: 23.1.6, 23.1.7 and 23.1.8
+# came without one (as of 2026-12-19), so macOS stays on 23.1.5 until there is
+# one. 23.1.8 (2026-12-15) has no archive for Windows on x86-64 either, so
+# Windows and Linux take 23.1.7, the latest release that has both.
+llvm_release=23.1.7
 windows_archive=clang+llvm-$llvm_release-x86_64-pc-windows-msvc.tar.zst
-windows_sha256=7623f582089983c1cb51030cf1996514b19464e5669099571b399e8543770155
+windows_sha256=525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322
 macos_release=23.1.5
 macos_archive=LLVM-$macos_release-macOS-ARM64.tar.zst
 macos_sha256=503de30ef90311e0b143623801b19af2250adac6d69faed65ad0051170202e3b
 linux_archive=LLVM-$llvm_release-Linux-X64.tar.zst
-linux_sha256=59e14234f145927f982b50627e8bafaf2fca50151b7d973d6a0b40796ddcfe9a
+linux_sha256=bfee2ae6c504a25959214f4af7bfaa7e29b4aaef54f98f59daa3385449c5baf0
 
 # Linux: the packages of apt.llvm.org, signed with this key.
 apt_key_fingerprint=6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
