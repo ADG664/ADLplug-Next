@@ -314,8 +314,11 @@ jobs:
       - name: Build
         run: bash ci/build.sh "${{ matrix.preset }}" native
 
+      # pluginval and lv2lint among the tests: they load the plugin as hosts do
+      # and ask it what only a host asks, its name, its programs, its tail, its
+      # state and its buses, which nothing of the project's own calls.
       - name: Count what the tests and the corpus reach
-        run: bash ci/coverage.sh "${{ matrix.preset }}" --no-hosts
+        run: bash ci/coverage.sh "${{ matrix.preset }}"
 
       - name: Keep the page it leaves
         if: ${{ always() }}

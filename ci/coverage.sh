@@ -86,7 +86,7 @@ while IFS= read -r candidate; do
     echo "   ${candidate#"$build"/}"
   fi
 done < <(find -L "$build" -type f \( -perm -u+x -o -name '*.so' -o -name '*.vst3' \) \
-           -name 'ADLplug*' ! -name '*.profraw' ! -name '*.profdata' | sort)
+           \( -name 'ADLplug*' -o -name 'OPNplug*' \) ! -name '*.profraw' ! -name '*.profdata' | sort)
 if [ ${#objects[@]} -eq 0 ]; then
   echo "error: no binary of $build carries a coverage mapping" >&2
   exit 1

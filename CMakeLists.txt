@@ -727,6 +727,57 @@ message("Formats: ${ADLplug_FORMATS}")
 message("Enable ASIO: ${ADLplug_ASIO}")
 
 # --------------------------------------------------------------------------
+# Coverage
+#
+# ADLplug_COVERAGE measures which of this project's own code a run reaches:
+# every source that adlplug_own_sources() names is compiled to count what runs
+# (-fprofile-instr-generate -fcoverage-mapping), and every program that links
+# such an object writes a profile when it ends. Nothing of JUCE or of the
+# libraries is counted: what the measurement is for is knowing what the tests and
+# the fuzz corpus of this project never reach, so that the next test or target has
+# somewhere to aim, and a line of a submodule is not this project's to reach.
+#
+# ci/coverage.sh runs the tests and the fuzz corpus of a build configured this way,
+# merges what they wrote and reports it.
+#
+# Not for Release builds: those are optimised and built with a profile of their own
+# (ADLplug_PGO, cmake/PGO.cmake), and a line that an optimiser has folded into
+# another answers nothing about which line ran. The *-coverage presets configure
+# Debug, where each line is its own.
+if(ADLplug_COVERAGE)
+  if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    message(FATAL_ERROR
+      "ADLplug_COVERAGE is not for Release builds, which are optimised and carry a profile of "
+      "their own. Configure Debug, as the *-coverage presets do.")
+  endif()
+  # A program writes what it counted where LLVM_PROFILE_FILE says, which
+  # ci/coverage.sh sets for the run it measures, and nowhere when that is not
+  # set: the build itself runs the plugin (JUCE reads the LV2 and VST3 manifests
+  # out of it) and bankgen, and those runs are not what a test reaches, and
+  # would leave a default.profraw in the directory they ran in.
+  set(ADLplug_COVERAGE_FLAGS -fprofile-instr-generate=/dev/null -fcoverage-mapping)
+  # Every program that links an instrumented object needs the runtime that writes
+  # the profile, and the plugin, the tools and the tests link them alike. The
+  # option holds only for targets made after it, so it comes before the first of
+  # them: when it came after the plugin, the plugin's VST3, LV2 and standalone,
+  # bankgen and corecmp counted what ran and wrote none of it, and nothing that
+  # the renders, the editor and the validators reach through the plugin itself
+  # was counted.
+  add_link_options(-fprofile-instr-generate)
+  # The runtime is a static library, whose functions a shared object would
+  # export as its own, and lv2lint refuses an LV2 plugin that exports anything
+  # past what LV2 asks of it ("binary exports superfluous globally visible
+  # symbols: __llvm_write_custom_profile"). Each program keeps its runtime to
+  # itself, which it needs no other's for. The library is named by the layout
+  # of the compiler's runtime directory, one name or the other.
+  if(NOT APPLE AND NOT WIN32)
+    add_link_options("LINKER:--exclude-libs,libclang_rt.profile.a"
+                     "LINKER:--exclude-libs,libclang_rt.profile-x86_64.a")
+  endif()
+  message(STATUS "Coverage: this project's own sources count what runs")
+endif()
+
+# --------------------------------------------------------------------------
 # Plugin
 
 juce_add_plugin(ADLplug
@@ -781,6 +832,19 @@ if(ADLplug_SANITIZERS)
         PROPERTY LINK_OPTIONS "${ADLplug_FORMAT_LINK_OPTIONS}")
     endif()
   endforeach()
+endif()
+
+# JUCE's LV2 helper, which the build runs to write the manifest of the plugin,
+# holds nothing of this project's own code, so nothing in it says where a
+# profile goes: with the runtime of a coverage build, it would leave a
+# default.profraw of no functions in the build directory every time the plugin
+# is linked. It counts nothing, and needs no runtime to write it.
+if(ADLplug_COVERAGE AND TARGET juce_lv2_helper)
+  get_target_property(ADLplug_HELPER_LINK_OPTIONS juce_lv2_helper LINK_OPTIONS)
+  if(ADLplug_HELPER_LINK_OPTIONS)
+    list(REMOVE_ITEM ADLplug_HELPER_LINK_OPTIONS -fprofile-instr-generate)
+    set_property(TARGET juce_lv2_helper PROPERTY LINK_OPTIONS "${ADLplug_HELPER_LINK_OPTIONS}")
+  endif()
 endif()
 
 if(TARGET ADLplug_LV2)
@@ -1170,37 +1234,6 @@ if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU")
     # Falling off the end of a non-void function is undefined behaviour.
     list(APPEND ADLplug_WARNING_FLAGS -Werror=return-type)
   endif()
-endif()
-
-# --------------------------------------------------------------------------
-# Coverage
-#
-# ADLplug_COVERAGE measures which of this project's own code a run reaches:
-# every source that adlplug_own_sources() names is compiled to count what runs
-# (-fprofile-instr-generate -fcoverage-mapping), and every program that links
-# such an object writes a profile when it ends. Nothing of JUCE or of the
-# libraries is counted: what the measurement is for is knowing what the tests and
-# the fuzz corpus of this project never reach, so that the next test or target has
-# somewhere to aim, and a line of a submodule is not this project's to reach.
-#
-# ci/coverage.sh runs the tests and the fuzz corpus of a build configured this way,
-# merges what they wrote and reports it.
-#
-# Not for Release builds: those are optimised and built with a profile of their own
-# (ADLplug_PGO, cmake/PGO.cmake), and a line that an optimiser has folded into
-# another answers nothing about which line ran. The *-coverage presets configure
-# Debug, where each line is its own.
-if(ADLplug_COVERAGE)
-  if(CMAKE_BUILD_TYPE STREQUAL "Release")
-    message(FATAL_ERROR
-      "ADLplug_COVERAGE is not for Release builds, which are optimised and carry a profile of "
-      "their own. Configure Debug, as the *-coverage presets do.")
-  endif()
-  set(ADLplug_COVERAGE_FLAGS -fprofile-instr-generate -fcoverage-mapping)
-  # Every program that links an instrumented object needs the runtime that writes
-  # the profile, and the tools and the tests link them as the plugin does.
-  add_link_options(-fprofile-instr-generate)
-  message(STATUS "Coverage: this project's own sources count what runs")
 endif()
 
 # Type-based alias analysis on Windows as on the other systems. For an MSVC target
