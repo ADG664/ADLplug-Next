@@ -428,10 +428,14 @@ adlplug_fuzz_target(state JUCE
 
 # What a host does while the plugin is loaded: the MIDI it puts in a buffer, the
 # automation it writes to the parameters, and the blocks it asks for. The seed
-# prepares the plugin, plays a note and asks for two blocks; every byte of it is
-# below 128, so that CMake can write it, which leaves out the two kinds of
-# record whose first bit is set -- fuzz/dict/host.dict has those, and one
-# mutation reaches them.
+# CMake writes prepares the plugin, plays a note and asks for two blocks; every
+# byte of it is below 128, so that CMake can write it, which leaves out the two
+# kinds of record whose first bit is set -- fuzz/dict/host.dict has those, and
+# one mutation reaches them. The seeds of fuzz/seeds/host, for both plugins,
+# hold the MIDI that a record of a few bytes cannot, and those records: the
+# resets of GM, GS and XG and the master volume, which are System Exclusive
+# messages, the bank selects and program changes that the plugin keeps a record
+# of, and what a host asks of a plugin.
 set(ADLplug_FUZZ_HOST_SEEDS "${CMAKE_CURRENT_BINARY_DIR}/seeds/host")
 file(MAKE_DIRECTORY "${ADLplug_FUZZ_HOST_SEEDS}")
 string(ASCII 7 8 96 60 100 79 97 67 90 79 ADLplug_FUZZ_HOST_SEED)
@@ -441,7 +445,7 @@ adlplug_fuzz_target(host JUCE
   OWN_SOURCES ${ADLplug_FUZZ_PROCESSOR_SOURCES}
   LIBRARIES ${ADLplug_FUZZ_PROCESSOR_LIBRARIES}
   DEFINITIONS ${ADLplug_FUZZ_PROCESSOR_DEFINITIONS}
-  SEEDS "${ADLplug_FUZZ_HOST_SEEDS}"
+  SEEDS "${ADLplug_FUZZ_HOST_SEEDS}" "${CMAKE_CURRENT_SOURCE_DIR}/seeds/host"
   DICTIONARY "${CMAKE_CURRENT_SOURCE_DIR}/dict/host.dict")
 
 # How long an instrument sounds: the measurement the worker makes for every
@@ -469,13 +473,18 @@ adlplug_fuzz_target(measurement LONG_RUNS_ONLY
 # whose first bit is set are not in it -- fuzz/dict/bank_manager.dict has
 # those, along with the numbers that are not banks. An input here takes longer
 # than most: the parameters of a selected program ask the worker for a
-# measurement, and a measurement can take a second or two.
+# measurement, and a measurement can take a second or two. A second seed asks
+# for the resampling, sets it to the design named "good" and then to "fast"
+# (the fourth name past the last is the first again, since a byte of 0 is not
+# one CMake can write), with blocks between them for the worker to design each.
 set(ADLplug_FUZZ_BANKS_SEEDS "${CMAKE_CURRENT_BINARY_DIR}/seeds/bank_manager")
 file(MAKE_DIRECTORY "${ADLplug_FUZZ_BANKS_SEEDS}")
 string(ASCII 37 1 1 5 17 2 17 5 101 1 1 66 97 110 107 32 111 110 101 49 1 1 7 3
   117 1 1 7 80 114 111 103 32 111 110 101 65 1 1 5 1 16 4
   ADLplug_FUZZ_BANKS_SEED)
 file(WRITE "${ADLplug_FUZZ_BANKS_SEEDS}/a-bank-of-two-programs" "${ADLplug_FUZZ_BANKS_SEED}")
+string(ASCII 22 15 23 1 15 15 23 4 15 15 22 15 ADLplug_FUZZ_BANKS_SEED)
+file(WRITE "${ADLplug_FUZZ_BANKS_SEEDS}/the-resampling-asked-for-and-set" "${ADLplug_FUZZ_BANKS_SEED}")
 
 adlplug_fuzz_target(bank_manager JUCE
   OWN_SOURCES ${ADLplug_FUZZ_PROCESSOR_SOURCES}

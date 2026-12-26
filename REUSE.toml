@@ -40,7 +40,10 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 # the library's own structure (fuzz/measurement.cc says where each byte sits);
 # for the OPL3 core, register writes that play notes, drums, four-operator
 # channels and every register once, written from the chip's register map
-# (fuzz/opl3_core.cc says how a write is laid out).
+# (fuzz/opl3_core.cc says how a write is laid out); for what a host does, the
+# MIDI that a record of a few bytes cannot carry, System Exclusive messages,
+# bank selects and program changes, and what a host asks of a plugin
+# (fuzz/host.cc says how a record is laid out).
 [[annotations]]
 path = "fuzz/seeds/**"
 precedence = "override"

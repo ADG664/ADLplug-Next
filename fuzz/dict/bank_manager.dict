@@ -77,3 +77,10 @@ name_latin1="\xe9tude"
 name_stray_continuations="\x80\x81\x82\x83"
 name_a_cut_character="\xf0\x9f\x8e"
 name_the_highest_bytes="\xff\xff\xff\xff"
+
+# The resampling: asked for, and set to a design the editor names, run by the
+# plugin's own filter or, with the top bit, left to the library's straight line
+resampling_asked="\x16"
+resampling_set_good="\x17\x01"
+resampling_set_extreme="\x17\x03"
+resampling_set_library_line="\x17\x80"

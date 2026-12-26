@@ -31,7 +31,10 @@
 //       changes; the slots are checked after it
 //   1   ask the plugin for something: the layout of the banks, everything, the
 //       chip settings, the selections (a mask of two bytes), the active part or
-//       the title of the bank
+//       the title of the bank; as 0x16, the resampling, and as 0x17, set the
+//       resampling as the editor does, to one of the designs it names (a byte:
+//       which, and in its top bit the library's straight line instead of the
+//       plugin's own filter), which the worker then designs
 //   2   load an instrument into a bank and a program (four bytes: the two halves
 //       of the bank's number, the program, and what else the message carries)
 //   3   make an instrument, 4 delete one, 5 delete the bank, 6 rename the bank,
@@ -81,6 +84,7 @@
 #include "bank_manager.h"
 #include "bank_load.h"
 #include "messages.h"
+#include "resampling_settings.h"
 #include "definitions.h"
 #include "adl/instrument.h"
 #include "JuceHeader.h"
@@ -531,6 +535,24 @@ int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size)
             check_slots(processor, lookups_left);
             break;
         case 1:
+            if (value == 6) {
+                send<Messages::User::RequestResampling>(processor, [](auto &) {});
+                break;
+            }
+            if (value == 7) {
+                // The resampling as the editor sets it: one of the designs it
+                // names, run by the plugin's own filter or left to the library's
+                // straight line. The processor hands it to the worker, which
+                // designs the filter and makes the player again around it.
+                const std::uint8_t how = input.byte();
+                Resampling_Settings settings;
+                settings.own_filter = (how & 0x80u) == 0;
+                FUZZ_CHECK(resampling_preset(resampling_preset_names[how % resampling_preset_names.size()],
+                                             settings.design));
+                send<Messages::User::SetResampling>(processor,
+                    [&settings](auto &body) { body.settings = settings; });
+                break;
+            }
             switch (value & 7u) {
             case 1:
                 send<Messages::User::RequestFullBankState>(processor, [](auto &) {});

@@ -47,7 +47,16 @@
 //             bit that block not bypassed -- reset, or with the third bit of x a
 //             block of as many channels as the byte after it says, whose channels
 //             are nowhere when the highest bit of that byte is set, and all notes
-//             off on every channel
+//             off on every channel. With the fourth bit of x, instead of that, a
+//             System Exclusive message of as many bytes as the byte after it
+//             says, which follow, the 0xf0 at the start and the 0xf7 at the end
+//             put on here, the way a host hands one over: a reset to GM, GS or
+//             XG, or the master volume, which a record of MIDI is too short to
+//             hold; and with the third bit as well, all notes off, after which
+//             the plugin is asked what a host asks of it (its name, the MIDI it
+//             takes and makes, its tail and its programs, numbers past them
+//             among them) and the parameter that the bits above choose has a
+//             gesture begun and ended
 //
 // What is checked: the sanitizers, that every sample that comes out is a finite
 // number, and that the count of the notes sounding on a channel is the number of
@@ -67,6 +76,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <semaphore>
 #include <thread>
@@ -280,6 +290,38 @@ void play_block_with_the_player_held(AdlplugAudioProcessor &processor, Buffers &
     holder.join();
 }
 
+// What a host asks of the plugin rather than tells it, as it shows the plugin
+// in its lists and its menus: its name, whether it takes MIDI and makes any,
+// how long its sound goes on past its input, and its programs, by numbers it
+// has and numbers it has not, renamed and chosen as a host's menu of programs
+// does; and a gesture on a parameter, which a host's automation begins and ends
+// around a change. What it answers is what an instrument has to answer.
+void ask_what_a_host_asks(AdlplugAudioProcessor &processor, unsigned which)
+{
+    FUZZ_CHECK(processor.getName().isNotEmpty());
+    FUZZ_CHECK(processor.acceptsMidi());
+    FUZZ_CHECK(!processor.producesMidi());
+    FUZZ_CHECK(!processor.isMidiEffect());
+    const double tail = processor.getTailLengthSeconds();
+    FUZZ_CHECK(std::isfinite(tail) && tail >= 0.0);
+    const int programs = processor.getNumPrograms();
+    FUZZ_CHECK(programs >= 1);
+    for (const int program : {-1, 0, programs - 1, programs, std::numeric_limits<int>::max()}) {
+        static_cast<void>(processor.getProgramName(program));
+        processor.changeProgramName(program, "renamed");
+        processor.setCurrentProgram(program);
+        const int current = processor.getCurrentProgram();
+        FUZZ_CHECK(current >= 0 && current < programs);
+    }
+    const juce::Array<juce::AudioProcessorParameter *> &parameters = processor.getParameters();
+    if (!parameters.isEmpty()) {
+        juce::AudioProcessorParameter *parameter =
+            parameters[static_cast<int>(which % static_cast<unsigned>(parameters.size()))];
+        parameter->beginChangeGesture();
+        parameter->endChangeGesture();
+    }
+}
+
 }  // namespace
 
 // The processor's interface is not built here, so this target says what the
@@ -436,12 +478,25 @@ int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size)
                 }
                 break;
             default:
+                if ((value & 12u) == 8u) {
+                    // A System Exclusive message of as many bytes as the next byte
+                    // says, which follow: a reset to GM, GS or XG, or the master
+                    // volume. The 0xf0 and the 0xf7 are put on here, as a host
+                    // hands one over.
+                    std::vector<std::uint8_t> message = input.bytes(input.byte());
+                    message.insert(message.begin(), 0xf0);
+                    message.push_back(0xf7);
+                    midi.addEvent(message.data(), static_cast<int>(message.size()), 0);
+                    break;
+                }
                 // All notes off, on every channel, as a panic sends it.
                 for (unsigned channel = 0; channel < 16; ++channel) {
                     const std::uint8_t message[3] {
                         static_cast<std::uint8_t>(0xb0u | channel), 123, 0};
                     midi.addEvent(message, 3, 0);
                 }
+                if ((value & 12u) == 12u)
+                    ask_what_a_host_asks(processor, value >> 4);
                 break;
             }
             break;

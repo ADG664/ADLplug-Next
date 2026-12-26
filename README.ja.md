@@ -248,9 +248,9 @@ ctest --preset adl-debug
   - バンクと楽器のファイルについては，libADLMIDI・libOPNMIDI・OPN2 Bank Editor に付属するバンクと楽器も与え，読み込んで保存し直したファイルが同じ内容で読み込めることを確認します．
   - ホストから来る MIDI については，プロジェクトが持つチップの設定とあわせて与え，すべてのエミュレータコアで音が鳴ること，出てくるサンプルがすべて有限の値であることを確認します．
   - ホストがプロジェクトに保存した状態については，どんな状態を与えても，そのあとでプラグインが書き出すのは自分の状態であり，それを開いて保存し直しても変わらないことを確認します．
-  - プラグインが読み込まれている間にホストが行う操作については，バッファに入れる MIDI，パラメータに書き込むオートメーション，要求するブロックを与えます．出てくるサンプルがすべて有限の値であること，そしてプラグインが数えているチャンネルごとの発音数が，そのチャンネルで鳴っているとプラグインが考えている音の数と一致することを確認します．
+  - プラグインが読み込まれている間にホストが行う操作については，バッファに入れる MIDI（システムエクスクルーシブを含む），パラメータに書き込むオートメーション，要求するブロック，プラグインへの問い合わせ（名前，テール，プログラム）を与えます．出てくるサンプルがすべて有限の値であること，プラグインが数えているチャンネルごとの発音数が，そのチャンネルで鳴っているとプラグインが考えている音の数と一致すること，そしてプラグインが楽器として答えるべきことを答えることを確認します．
   - プラグインが行う楽器の長さの測定は，ホストに音の終わりを伝えるためのものです．返ってくる数がすべて有限であること，実際に鳴らして聴いた時間より長い時間を申告しないことを確認します．
-  - エディタがバンクについて送るメッセージ（楽器の読み込み・作成・削除，バンクの削除，楽器とバンクの名前の変更，プログラムの選択）については，次のことを確認します．プログラムを持つ枠がプラグインの表示できるバンクであること，同じバンクが 2 つの枠にないこと，中の楽器が空でないときだけプログラムが使用中とされること，プラグインがエディタに伝える内容がプラグインの持っている内容と一致すること，そしてプラグインを準備し直しても保存される状態が変わらないことです．
+  - エディタがバンクについて送るメッセージ（楽器の読み込み・作成・削除，バンクの削除，楽器とバンクの名前の変更，プログラムの選択）と，エディタが設定するリサンプリングについては，次のことを確認します．プログラムを持つ枠がプラグインの表示できるバンクであること，同じバンクが 2 つの枠にないこと，中の楽器が空でないときだけプログラムが使用中とされること，プラグインがエディタに伝える内容がプラグインの持っている内容と一致すること，そしてプラグインを準備し直しても保存される状態が変わらないことです．
   - 小さな読み取り処理として，プラグインが内部に持つバンクのパック，バンクファイルの名前を収める固定長の欄，設定ファイルを扱います．パックに「ある」とされるバンクを実際に読み出して名前で見つけられること，欄に収めた名前を読み戻してもう一度収めても変わらないこと，設定ファイルの値が保存と読み込みを経ても変わらないことを確認します．
   - ADLplug-Next では，独自の OPL3 コアも試します．外からの入力ではなくレジスタへの書き込みを受け取る処理ですが，どんな書き込みがいつ来ても，その CPU で動くどのパスでも，低レベルのコア YMF262-LLE と同じサンプルを 1 サンプルずつ作ることを確認します．
 - どの fuzz の対象にも，fuzz のツールが作るよりはるかに大きい入力（64 MiB のゼロ，`0xff`，擬似乱数のバイト列）を与えます．外から来る入力の大きさは，プラグインの側では選べないからです（バンクファイルはそのままの大きさで渡されますし，ホストはプロジェクトの状態をまとめて渡します）．この入力はプログラムの中で作るので（`--made`），その大きさのファイルはリポジトリに置いていません．
@@ -269,7 +269,7 @@ build/adl-sanitize/fuzz/ADLplug_fuzz_bank_file -dict=fuzz/dict/wopl.dict corpus 
 
 fuzz は，不具合を起こす入力が見つかるか，止められるまで動き続けます（`-max_total_time=<秒数>` で時間を区切ることもできます）．見つかった入力は，`crash-<ハッシュ>` という名前のファイルに書き出されます．このファイルは，修正と一緒に `fuzz/regressions/opl3/<対象名>`（OPNplug-Next では `opn2`）に追加してください．以後，テストのたびにその入力が再生されるようになります．
 
-残りの対象は，MIDI を鳴らす `ADLplug_fuzz_midi_synth`，ホストがプロジェクトに保存した状態を読み込む `ADLplug_fuzz_state`，ホストと同じようにプラグインを動かす `ADLplug_fuzz_host`，エディタがバンクについて送るメッセージを再現する `ADLplug_fuzz_bank_manager`，楽器の長さを測る `ADLplug_fuzz_measurement`，バンクのパック，名前の欄，設定ファイルを読み込む `ADLplug_fuzz_parsers`，そして ADLplug-Next では独自の OPL3 コアを低レベルのコアと突き合わせる `ADLplug_fuzz_opl3_core` です．測定と OPL3 コア以外の対象の種の入力は CMake が書き出すので（MIDI はビルドしたコアごとに 1 つずつ，読み取り処理はビルドで作ったパックそのもの），ビルドディレクトリから渡します．測定と OPL3 コアの種の入力は，`fuzz/seeds/` にあります．
+残りの対象は，MIDI を鳴らす `ADLplug_fuzz_midi_synth`，ホストがプロジェクトに保存した状態を読み込む `ADLplug_fuzz_state`，ホストと同じようにプラグインを動かす `ADLplug_fuzz_host`，エディタがバンクについて送るメッセージを再現する `ADLplug_fuzz_bank_manager`，楽器の長さを測る `ADLplug_fuzz_measurement`，バンクのパック，名前の欄，設定ファイルを読み込む `ADLplug_fuzz_parsers`，そして ADLplug-Next では独自の OPL3 コアを低レベルのコアと突き合わせる `ADLplug_fuzz_opl3_core` です．測定と OPL3 コア以外の対象の種の入力は CMake が書き出すので（MIDI はビルドしたコアごとに 1 つずつ，読み取り処理はビルドで作ったパックそのもの），ビルドディレクトリから渡します．測定と OPL3 コアの種の入力と，CMake では書けない MIDI や記録を含むホストの追加の種の入力は，`fuzz/seeds/` にあります．
 
 ```
 cmake --build --preset adl-sanitize --target ADLplug_fuzz_midi_synth
@@ -277,7 +277,7 @@ build/adl-sanitize/fuzz/ADLplug_fuzz_midi_synth -dict=fuzz/dict/midi.dict corpus
 cmake --build --preset adl-sanitize --target ADLplug_fuzz_state
 build/adl-sanitize/fuzz/ADLplug_fuzz_state -dict=fuzz/dict/state.dict corpus build/adl-sanitize/fuzz/seeds/state
 cmake --build --preset adl-sanitize --target ADLplug_fuzz_host
-build/adl-sanitize/fuzz/ADLplug_fuzz_host -dict=fuzz/dict/host.dict corpus build/adl-sanitize/fuzz/seeds/host
+build/adl-sanitize/fuzz/ADLplug_fuzz_host -dict=fuzz/dict/host.dict corpus build/adl-sanitize/fuzz/seeds/host fuzz/seeds/host
 cmake --build --preset adl-sanitize --target ADLplug_fuzz_bank_manager
 build/adl-sanitize/fuzz/ADLplug_fuzz_bank_manager -dict=fuzz/dict/bank_manager.dict corpus build/adl-sanitize/fuzz/seeds/bank_manager
 cmake --build --preset adl-sanitize --target ADLplug_fuzz_measurement
