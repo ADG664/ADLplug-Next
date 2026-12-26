@@ -89,7 +89,7 @@ system_option(ADLplug_Standalone "Build Standalone" ON)
 system_option(ADLplug_ASIO "Enable ASIO support (Windows, GPLv3)" OFF "Windows" ON)
 
 option(ADLplug_ASSERTIONS "Enable assertions" OFF)
-option(ADLplug_WERROR "Treat warnings in ADLplug's own sources as errors" OFF)
+option(ADLplug_WERROR "Treat warnings in ADLplug's own sources as errors" ON)
 option(ADLplug_BUILD_TOOLS "Build developer tools (tools/render: offline VST3 renderer; tools/corecmp, for OPL3: the emulator cores against the low-level one)" OFF)
 option(ADLplug_BUILD_TESTS "Build the tests and register them with CTest (render tests need ADLplug_BUILD_TOOLS)" OFF)
 option(ADLplug_BUILD_FUZZERS "Build the fuzz targets with libFuzzer (fuzz/; meant for the address and undefined sanitizers)" OFF)

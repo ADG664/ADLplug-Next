@@ -193,7 +193,7 @@ ADLplug-Next と OPNplug-Next のどちらをビルドするかは，オプシ�
 | -DADLplug_MSAN_LIBRARIES=<dir>  | 空                                     | memory サニタイザが必要とするライブラリの置き場所（`ci/msan-libraries.sh` がビルドします，後述） |
 | -DADLplug_COVERAGE=ON/OFF       | OFF                                    | ADLplug-Next のコードのうち，テストと fuzz のコーパスが届く範囲を数える（`ci/coverage.sh`） |
 | -DADLplug_ASSERTIONS=ON/OFF     | OFF                                    | ビルドの種類（Debug・Release など）にかかわらず，アサーション（内部の整合性のチェック）を有効にする |
-| -DADLplug_WERROR=ON/OFF         | OFF（プリセットでは ON に設定されています）  | ADLplug-Next のコードの警告をエラーとして扱う |
+| -DADLplug_WERROR=ON/OFF         | ON                                     | ADLplug-Next のコードの警告をエラーとして扱う |
 | -DADLplug_BUILD_TOOLS=ON/OFF    | OFF                                    | 開発者向けのツールをビルドする（VST3 プラグインを読み込んで音を書き出すツールと，OPL3 では，各エミュレータコアの出力が低レベルのコアとどれだけ違うかを測るツール） |
 | -DADLplug_BUILD_TESTS=ON/OFF    | OFF                                    | テストをビルドし，CTest（CMake のテストを実行するツール）に登録する |
 | -DADLplug_BUILD_FUZZERS=ON/OFF  | OFF                                    | fuzz（自動で作った入力で不具合を探すテスト）の対象を，libFuzzer 付きでビルドする（Linux のみ，後述） |
