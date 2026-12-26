@@ -14,6 +14,7 @@
 
 #include "core.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 
@@ -238,11 +239,15 @@ constexpr auto drum_key_bit = by_lane([](int s) {
     return s >= 12 && s < 18 ? key_bit[static_cast<std::size_t>(s - 12)] : 0;
 });
 
-// The wrapper's reset leaves the chip with its counters where 100 passes after
-// the reset puts them, and the noise 1784 steps past zero as the first pass
-// after it begins.
+// The wrapper's reset holds the chip in reset for 100 of its samples and then
+// runs it for 100 more, which leaves the chip with its counters where 100
+// passes after the reset puts them, and the noise 1784 steps past zero as the
+// first pass after it begins. The noise is held at zero into the first of those
+// passes, and steps twice in it.
+constexpr int samples_held_in_reset = 100;
 constexpr int passes_after_reset = 100;
 constexpr int noise_steps_after_reset = 1784;
+constexpr int noise_steps_in_first_pass = 2;
 
 constexpr ymf262::Counters counters_after_reset = [] {
     ymf262::Counters c;
@@ -293,12 +298,16 @@ alignas(64) constexpr std::array<std::uint8_t, 512> logsin_rom8 = bytes_of(logsi
 alignas(64) constexpr std::array<std::uint8_t, 512> exp_magnitude8 = bytes_of(exp_magnitude16);
 #endif
 
-constexpr std::uint32_t noise_after_reset = [] {
+constexpr std::uint32_t noise_after_steps(int steps)
+{
     std::uint32_t s = 0;
-    for (int i = 0; i < noise_steps_after_reset; ++i)
+    for (int i = 0; i < steps; ++i)
         s = ymf262::noise_step(s);
     return s;
-}();
+}
+constexpr std::uint32_t noise_after_reset = noise_after_steps(noise_steps_after_reset);
+constexpr std::uint32_t noise_after_first_pass = noise_after_steps(noise_steps_in_first_pass);
+static_assert(noise_steps_after_reset == noise_steps_in_first_pass + 18 * (passes_after_reset - 1));
 
 #if defined(OPL3_HAND_WRITTEN_AVX2)
 // Whether the processor has AVX-VNNI: bit 4 of EAX in leaf 7, subleaf 1, of
@@ -395,8 +404,6 @@ Core::Pass Core::fastest()
 
 void Core::reset()
 {
-    queue_head_ = queue_count_ = queue_wait_ = 0;
-    landing_next_ = Landing{};
     r20_.fill(0);
     r40_.fill(0);
     r60_.fill(0);
@@ -409,7 +416,11 @@ void Core::reset()
     con_pair_.fill(0);
     fb_.fill(0);
     pan_.fill(3);
-    newm_ = four_op_ = nts_ = rhythm_ = drum_keys_ = dam_ = dvb_ = 0;
+    // The chip's reset clears the registers of the whole chip but one: 0x104,
+    // which pairs channels into four operators, keeps what was last written to
+    // it (reg_4op of YMF262-LLE, which nothing but a write sets), and so does
+    // four_op_, which a new core starts at nought.
+    newm_ = nts_ = rhythm_ = drum_keys_ = dam_ = dvb_ = 0;
     array_bank_ = array_reg_ = 0;
     array_value_ = 0;
     for (std::size_t channel = 0; channel < channels; ++channel)
@@ -434,8 +445,6 @@ void Core::reset()
     gain_a_.fill(65536);
     gain_b_.fill(65536);
     soft_pan_ = false;
-    counters_ = counters_after_reset;
-    noise_ = noise_after_reset;
     rhythm_bits_ = ymf262::Rhythm_bits{};
     a_carry_ = b_carry_ = 0;
     a_carry_soft_ = b_carry_soft_ = 0;
@@ -443,6 +452,46 @@ void Core::reset()
     landed_slot_time_ = -4;  // everything read afresh
     relatch();
     landed_age_ = -1;
+
+    // The queue goes on through the reset, acting at once as the reset begins.
+    // While the chip is held, what it is written is lost: the data of the writes
+    // that reach it, and the address of a write whose data comes after, which
+    // then reaches no register. A write already made before the reset that was
+    // still to take effect is lost with them.
+    landing_next_ = Landing{};
+    const int held = samples_held_in_reset * slots;
+    int t = 0;
+    while (queue_count_ > 0 && t <= held) {
+        Pending &p = queue_[static_cast<std::size_t>(queue_head_)];
+        if (!p.address_written) {
+            p.address_written = true;
+            p.address_lost = true;
+            t += address_to_data;
+            continue;
+        }
+        queue_head_ = (queue_head_ + 1) % queue_size;
+        --queue_count_;
+        t += data_to_address;
+    }
+    if (queue_count_ == 0) {
+        // Nothing lands while the chip runs, and it ends as the passes of that
+        // leave it.
+        counters_ = counters_after_reset;
+        noise_ = noise_after_reset;
+        queue_wait_ = std::max(0, t - held - passes_after_reset * slots);
+        return;
+    }
+    // What lands once the chip is let go plays in passes that no one hears,
+    // from the counters and the noise as the release leaves them.
+    counters_ = ymf262::Counters{};
+    noise_ = 0;
+    queue_wait_ = t - held;
+    std::array<std::int32_t, 2> unheard{};
+    for (int n = 0; n < passes_after_reset; ++n) {
+        generate(unheard.data());
+        if (n == 0)
+            noise_ = noise_after_first_pass;
+    }
 }
 
 void Core::write(std::uint16_t address, std::uint8_t value)
@@ -450,14 +499,16 @@ void Core::write(std::uint16_t address, std::uint8_t value)
     if (queue_count_ == queue_size) {
         // Full: the oldest write takes effect at once.
         const Pending &p = queue_[static_cast<std::size_t>(queue_head_)];
-        apply(p.address, p.value);
-        landed_age_ = 0;
-        landed_slot_time_ = -4;
+        if (!p.address_lost) {
+            apply(p.address, p.value);
+            landed_age_ = 0;
+            landed_slot_time_ = -4;
+        }
         queue_head_ = (queue_head_ + 1) % queue_size;
         --queue_count_;
     }
     const int end = (queue_head_ + queue_count_) % queue_size;
-    queue_[static_cast<std::size_t>(end)] = {.address = address, .value = value, .address_written = false};
+    queue_[static_cast<std::size_t>(end)] = {.address = address, .value = value, .address_written = false, .address_lost = false};
     ++queue_count_;
 }
 
@@ -504,8 +555,10 @@ void Core::schedule_writes(Landing &now, Landing &next)
             t += address_to_data;
             continue;
         }
-        Landing &l = t < 2 ? now : next;
-        l = {.due = true, .address = p.address, .value = p.value, .slot_time = t < 2 ? t + 34 : t - 2};
+        if (!p.address_lost) {
+            Landing &l = t < 2 ? now : next;
+            l = {.due = true, .address = p.address, .value = p.value, .slot_time = t < 2 ? t + 34 : t - 2};
+        }
         queue_head_ = (queue_head_ + 1) % queue_size;
         --queue_count_;
         t += data_to_address;

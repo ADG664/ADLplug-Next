@@ -170,6 +170,9 @@ private:
         std::uint16_t address;
         std::uint8_t value;
         bool address_written;
+        // Its address was written while the chip was held in reset, which
+        // loses it, so that its data reaches no register (reset()).
+        bool address_lost;
     };
     std::array<Pending, queue_size> queue_{};
 
