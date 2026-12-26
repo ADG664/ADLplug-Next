@@ -33,10 +33,14 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Yuma Kakei <yumasansansan@gmail.com>"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
-# The inputs a fuzz target starts from, for the target whose input CMake cannot
-# write: an instrument is mostly zeros, and CMake writes text. They hold the
+# The inputs a fuzz target starts from, for the targets whose input CMake cannot
+# write: an instrument is mostly zeros, and register numbers and values are
+# bytes past 127, and CMake writes text. For the measurement, they hold the
 # registers of one instrument that sounds, written by hand from the layout of
-# the library's own structure (fuzz/measurement.cc says where each byte sits).
+# the library's own structure (fuzz/measurement.cc says where each byte sits);
+# for the OPL3 core, register writes that play notes, drums, four-operator
+# channels and every register once, written from the chip's register map
+# (fuzz/opl3_core.cc says how a write is laid out).
 [[annotations]]
 path = "fuzz/seeds/**"
 precedence = "override"

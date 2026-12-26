@@ -278,6 +278,28 @@ if(ADLplug_BUILD_FUZZERS)
     list(APPEND ADLplug_FUZZ_LIBRARY_COVERAGE -fno-sanitize-coverage=stack-depth)
   endif()
   target_compile_options(${ADLplug_FUZZ_PLAY_LIBRARY} PRIVATE ${ADLplug_FUZZ_LIBRARY_COVERAGE})
+  # ADLplug-Next's own OPL3 core is a library of its own, which libADLMIDI links
+  # (cmake/OPL3Core.cmake), and needs the same: without it, libFuzzer saw nothing
+  # of the one core that is this project's own, in the synth or in the target
+  # below that holds it to the low-level core. Its passes written by hand are
+  # assembly, which the instrumentation does not reach.
+  if(TARGET adlplug-opl3-core)
+    foreach(ADLplug_FUZZ_OPTION IN LISTS ADLplug_FUZZ_LIBRARY_COVERAGE)
+      target_compile_options(adlplug-opl3-core PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${ADLplug_FUZZ_OPTION}>")
+    endforeach()
+  endif()
+endif()
+
+# ADLplug-Next's own OPL3 core against the low-level core it is drawn from,
+# write for write, on every pass of it that runs here (fuzz/opl3_core.cc), where
+# the build has both. It links the library, which holds both: the core as the
+# library of its own that libADLMIDI links, and the low-level core among the
+# library's sources. The seed inputs are written by hand, since their bytes are
+# register numbers and values, which CMake cannot write.
+if(ADLplug_CHIP STREQUAL "OPL3" AND USE_ADLPLUG_OPL3_EMULATOR AND USE_NUKED_OPL3_LLE_EMULATOR)
+  adlplug_fuzz_target(opl3_core
+    LIBRARIES ADLMIDI_static
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/seeds/opl3/opl3_core")
 endif()
 
 # The processor itself, for the two targets that read what comes from outside
