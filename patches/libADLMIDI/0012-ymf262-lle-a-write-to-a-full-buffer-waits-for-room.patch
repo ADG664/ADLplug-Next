@@ -1,0 +1,49 @@
+SPDX-FileCopyrightText: 2023 nukeykt
+SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-2.0-or-later
+
+YMF262-LLE: a write to a full buffer waits for room
+
+With OPL_WRITEBUF_SIZE writes in the buffer, nopl3_write_buf() wrote the oldest of them to the chip itself: its address through the port writebuf->reg & 1, the chip run on by half a sample, its data, and half a sample more. Three things went wrong there. The address port is kept in reg as 0 or 2, the bank times two, with bit 2 set while the address waits, so reg & 1 is always 0, and a write to the second bank went to the register of the first bank. While the chip ran on, the loop of nopl3_cycle() found the same write at the head of the buffer, still waiting, and wrote it as well, and both took it off writebuf_size, which then stayed one short of what the buffer held. And the test for a full buffer was reg & 4, which the loop clears once it has written the address: where the oldest write had its address written and not yet its data, the new write took its slot, so that its data never reached the chip, and writebuf_size went to 2049.
+
+All three were measured with nopl3.c compiled into a test program, once as it is and once with this patch. With an instrument on channel 0 of the first bank and none on channel 0 of the second, a key-on written to 0x1B0 through the buffer gives a peak of 1, and the same key-on forced out of a full buffer a peak of 4085, the first bank's channel sounding; with the patch, 1 both ways. 2049 writes at once left writebuf_size at 2047 with 2048 writes waiting, and 697 with 698 three thousand samples later; with the patch, 2048 and 698, as many as are waiting. A write to a full buffer whose oldest write had its address written left writebuf_size at 2049, the oldest write's data never written; with the patch, 2048, the oldest write gone to the chip.
+
+A write to a full buffer now has the chip run on, a sample at a time, until the loop of nopl3_cycle() has written the oldest write as it writes every other, to the bank of its address and with the 32 and 288 cycles between writes that 1ac2ef0 ("LLE-OPL3: Fixed misses of register writes when they are too close") put in, which leaves room. The chip runs on by whole samples, as nopl3_getsample_one_native() runs it, so the samples after it come at the same phase of the chip; what the chip plays meanwhile is not heard, as the half samples before were not.
+
+What found it is ADLplug-Next's fuzz target that compares ADLplug-Next's own OPL3 core with YMF262-LLE driven through this file (fuzz/opl3_core.cc), with more writes at once than the buffer holds. That core keeps a buffer of writes as this file does, and waits for room the same way.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/ymf262_lle/nopl3.c b/src/chips/ymf262_lle/nopl3.c
+index d28c891..21b3065 100644
+--- a/src/chips/ymf262_lle/nopl3.c
++++ b/src/chips/ymf262_lle/nopl3.c
+@@ -195,21 +195,16 @@ void nopl3_write_buf(void *chip, unsigned short addr, unsigned char val)
+     opl3_writebuf *writebuf;
+     uint32_t writebuf_last;
+ 
++    /* A full buffer: the chip runs on, a sample at a time, until the oldest
++       write has gone to it the way every other write goes, to the bank of its
++       address and with the time the chip needs between writes, which leaves
++       room for this one. */
++    while (chip2->writebuf_size >= OPL_WRITEBUF_SIZE)
++        nopl3_cycle(chip2, 2);
++
+     writebuf_last = chip2->writebuf_last;
+     writebuf = &chip2->writebuf[writebuf_last];
+ 
+-    if (writebuf->reg & 4)
+-    {
+-        nopl3_write2(chip2, writebuf->reg & 1, writebuf->data);
+-        nopl3_cycle(chip2, 1);
+-
+-        nopl3_write2(chip2, writebuf->reg_2 & 1, writebuf->data_2);
+-        nopl3_cycle(chip2, 1);
+-
+-        chip2->writebuf_cur = (writebuf_last + 1) % OPL_WRITEBUF_SIZE;
+-        --chip2->writebuf_size;
+-    }
+-
+     writebuf->reg = (2 * ((addr >> 8) & 3)) | 4;
+     writebuf->data = addr & 0xFF;
+     writebuf->reg_2 =  1 | 4;

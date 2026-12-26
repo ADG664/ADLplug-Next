@@ -45,12 +45,11 @@
 // After the last record come 256 samples more, which the writes still queued
 // land in. A run stops taking records after 4096 samples, a twelfth of a second
 // of the chip, so that an input costs a fraction of a second even under the
-// sanitizers, the low-level core being slow; and after 2048 writes, the length
-// of the queue that both cores keep, since past that the two part ways. Where
-// the queue is full, the wrapper of the low-level core writes the oldest write
-// at once and runs the chip on by two cycles for it, and the core here writes
-// it at once and runs nothing on, so the first sample after it differs (2100
-// writes at once: 0 and 0 here, 12 and 12 there).
+// sanitizers, the low-level core being slow; and after 2560 writes, 512 more
+// than the queue that both cores keep holds. A write to a full queue has both
+// run the chip on, a sample at a time and unheard, until the oldest write has
+// gone in and left room (the wrapper with patches/libADLMIDI/0012-...), which
+// is three samples of the low-level core at most for each such write.
 
 #include "fuzz.h"
 #include "opl3/core/core.h"
@@ -71,7 +70,7 @@ namespace {
 constexpr int clock_rate = 14318182;
 constexpr int chip_rate = 49716;
 constexpr unsigned samples_max = 4096;
-constexpr unsigned writes_max = 2048;
+constexpr unsigned writes_max = 2560;
 constexpr unsigned samples_after = 256;
 
 struct Pass_Name {
@@ -124,7 +123,7 @@ public:
         ++written_;
     }
 
-    // Whether so many writes more keep the run within the queue's length.
+    // Whether so many writes more keep the run within its count of writes.
     [[nodiscard]] bool can_write(unsigned count) const { return written_ + count <= writes_max; }
 
     void reset()

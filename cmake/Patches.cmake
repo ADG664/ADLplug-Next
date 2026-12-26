@@ -132,6 +132,8 @@ adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0010-opal-the-vibrato-is-scaled-by-the-octave-without-shifting-a-negative.patch")
 adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0011-a-note-of-a-blank-instrument-records-what-a-note-that-sounds-records.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0012-ymf262-lle-a-write-to-a-full-buffer-waits-for-room.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0001-the-resampler-runs-the-chip-at-the-rate-asked-for.patch")
 adlplug_patch("thirdparty/libOPNMIDI"

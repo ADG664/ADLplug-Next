@@ -496,17 +496,15 @@ void Core::reset()
 
 void Core::write(std::uint16_t address, std::uint8_t value)
 {
-    if (queue_count_ == queue_size) {
-        // Full: the oldest write takes effect at once.
-        const Pending &p = queue_[static_cast<std::size_t>(queue_head_)];
-        if (!p.address_lost) {
-            apply(p.address, p.value);
-            landed_age_ = 0;
-            landed_slot_time_ = -4;
-        }
-        queue_head_ = (queue_head_ + 1) % queue_size;
-        --queue_count_;
-    }
+    // Full: the chip runs on, a pass at a time and unheard, until the oldest
+    // write has gone in as every other does and left room, as libADLMIDI's
+    // wrapper of the low-level core does with this project's patch of it
+    // (patches/libADLMIDI/0012-...): three passes at most, a write taking 80
+    // slot times. The passes are whole, so the samples after them come at the
+    // same phase of the chip.
+    std::array<std::int32_t, 2> unheard{};
+    while (queue_count_ == queue_size)
+        generate(unheard.data());
     const int end = (queue_head_ + queue_count_) % queue_size;
     queue_[static_cast<std::size_t>(end)] = {.address = address, .value = value, .address_written = false, .address_lost = false};
     ++queue_count_;
