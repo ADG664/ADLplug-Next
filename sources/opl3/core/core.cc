@@ -404,14 +404,41 @@ Core::Pass Core::fastest()
 
 void Core::reset()
 {
+    // By the time a sample has come out of the chip, its next pass is all but
+    // over: the write that the sample sent into that pass has reached its
+    // registers, and every slot but the last two has had its turn. The reset
+    // cuts the pass short there, and of what it did, only what the reset does
+    // not clear stays: registers, below, and the bits of the top cymbal's
+    // phase. The chip takes those down in rhythm mode alone, which the reset
+    // turns off; the hi-hat, whose slot comes before the top cymbal's, reads
+    // them in the first pass that is in rhythm mode again.
+    if (landed_age_ >= 0)
+        relatch();
+    if (landing_next_.due) {
+        land(landing_next_);
+        relatch();
+    }
+    if (rhythm_phase_[lane_17] != 0)
+        rhythm_bits_.take_top_cymbal(ymf262::phase_out(phase_[lane_17]));
+    rhythm_bits_.take_hi_hat(0);
+
     r20_.fill(0);
     r40_.fill(0);
     r60_.fill(0);
     r80_.fill(0);
     re0_.fill(0);
-    fnum_.fill(0);
-    block_.fill(0);
-    key_.fill(0);
+    // The chip's reset clears a register at the address that a slot reads it
+    // from, slot by slot, and a slot of the second channel of a chain of four
+    // reads the first channel's frequency, block and key. So the second
+    // channel's own, which nothing reads while the chain stands, keep what was
+    // last written to them, and are there once the chain is taken apart.
+    for (std::size_t channel = 0; channel < channels; ++channel) {
+        if (!second_in_chain(channel)) {
+            fnum_[channel] = 0;
+            block_[channel] = 0;
+            key_[channel] = 0;
+        }
+    }
     con_.fill(0);
     con_pair_.fill(0);
     fb_.fill(0);
@@ -445,7 +472,6 @@ void Core::reset()
     gain_a_.fill(65536);
     gain_b_.fill(65536);
     soft_pan_ = false;
-    rhythm_bits_ = ymf262::Rhythm_bits{};
     a_carry_ = b_carry_ = 0;
     a_carry_soft_ = b_carry_soft_ = 0;
     landed_age_ = 0;
@@ -456,8 +482,7 @@ void Core::reset()
     // The queue goes on through the reset, acting at once as the reset begins.
     // While the chip is held, what it is written is lost: the data of the writes
     // that reach it, and the address of a write whose data comes after, which
-    // then reaches no register. A write already made before the reset that was
-    // still to take effect is lost with them.
+    // then reaches no register.
     landing_next_ = Landing{};
     const int held = samples_held_in_reset * slots;
     int t = 0;
@@ -664,6 +689,13 @@ void Core::apply_array(int bank, int reg, std::uint8_t value)
     }
 }
 
+// Whether 0x104 makes the channel the second of a chain of four operators.
+bool Core::second_in_chain(std::size_t channel) const
+{
+    const std::size_t c = channel % 9, chain = channel / 9 * 3 + c % 3;
+    return c >= 3 && c < 6 && ((four_op_ >> chain) & 1) != 0;
+}
+
 // A channel's registers, into the lanes of the slots that read them: its own
 // two slots', which in the second channel of a chain of four go by the first
 // channel's frequency, block and key; and in a chain, the chain's four, which
@@ -673,8 +705,7 @@ void Core::apply_array(int bank, int reg, std::uint8_t value)
 void Core::spread(std::size_t channel)
 {
     const std::size_t c = channel % 9, chain = channel / 9 * 3 + c % 3;
-    const bool paired = c >= 3 && c < 6 && ((four_op_ >> chain) & 1) != 0;
-    const std::size_t by = paired ? channel - 3 : channel;  // whose frequency, block and key
+    const std::size_t by = second_in_chain(channel) ? channel - 3 : channel;  // whose frequency, block and key
     for (const std::size_t lane : lanes_of_channel[channel]) {
         ch_fnum_[lane] = fnum_[by];
         ch_block_[lane] = block_[by];

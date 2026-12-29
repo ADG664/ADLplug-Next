@@ -92,6 +92,7 @@ private:
     void land(const Landing &l);
     void apply(std::uint16_t address, std::uint8_t value);
     void apply_array(int bank, int reg, std::uint8_t value);
+    [[nodiscard]] bool second_in_chain(std::size_t channel) const;
     void spread(std::size_t channel);
     void relatch();
     void refresh_routing();
