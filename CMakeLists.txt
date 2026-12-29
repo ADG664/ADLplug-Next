@@ -597,6 +597,13 @@ if(ADLplug_SANITIZERS)
   message(STATUS "Sanitizers: ${ADLplug_SANITIZER_OPTION}")
   add_compile_options("-fsanitize=${ADLplug_SANITIZER_OPTION}" -fno-sanitize-recover=all -fno-omit-frame-pointer)
   add_link_options("-fsanitize=${ADLplug_SANITIZER_OPTION}")
+  # An array that is the last member of its struct is one of unknown length to
+  # Clang, whatever length it is declared with, as C programs once wrote such
+  # arrays, and the undefined sanitizer then checks no index into it. The 128
+  # instruments of a bank are such an array in libADLMIDI and libOPNMIDI, and a
+  # program number past them went unnoticed (patches/libADLMIDI/0013-...). With
+  # this, only an array declared with one element or none is of unknown length.
+  add_compile_options(-fstrict-flex-arrays=1)
 
   set(ADLplug_SANITIZER_TEST_ENVIRONMENT "UBSAN_OPTIONS=print_stacktrace=1")
   if("address" IN_LIST ADLplug_SANITIZER_LIST AND CMAKE_SYSTEM_NAME STREQUAL "Linux")

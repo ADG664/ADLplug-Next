@@ -1,0 +1,31 @@
+SPDX-FileCopyrightText: 2010-2014 Joel Yliluoma <bisqwit@iki.fi>
+SPDX-FileCopyrightText: 2015-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-3.0-or-later
+
+A program number past 127 is no instrument
+
+realTime_PatchChange() keeps the program number of a MIDI message as it comes, a byte, and realTime_NoteOn() takes the instrument at that number out of the 128 of a bank. From 128 on, it reads past the end of the bank: another bank's slot, or whatever the memory after the last one holds. realTime_NoteOn() holds the number of a note to 127 already, and realTime_Controller() the value of a controller.
+
+What found it is ADLplug-Next's fuzz target of MIDI (fuzz/midi_synth.cc), every day since 2026-12-23, on an input of 100 bytes with a program change to 165: the memory there made an instrument of two voices whose voice2_fine_tune was a NaN, and the undefined-behaviour sanitizer reported the frequency's conversion to an integer in model_generic.c, far from the fault. The read itself went unreported, because the array of instruments is the last member of its struct, which Clang takes for one of unknown length unless it is told otherwise.
+
+realTime_PatchChange() now keeps the seven bits that a data byte of MIDI has. A program number of 127 or less, which is every one of a MIDI message as it should be, is kept as before.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/adlmidi_midiplay.cpp b/src/adlmidi_midiplay.cpp
+index 1a3e645..e4dd22f 100644
+--- a/src/adlmidi_midiplay.cpp
++++ b/src/adlmidi_midiplay.cpp
+@@ -969,7 +969,10 @@ void MIDIplay::realTime_PatchChange(uint8_t channel, uint8_t patch)
+ {
+     if(static_cast<size_t>(channel) > m_midiChannels.size)
+         channel = channel % 16;
+-    m_midiChannels[channel].patch = patch;
++    // A data byte of MIDI has seven bits, and a bank has an instrument for each
++    // number they make. A byte past 127 is a mistake of whoever sent it, and as
++    // an index it reads past the end of the bank.
++    m_midiChannels[channel].patch = patch & 0x7F;
+ }
+ 
+ void MIDIplay::realTime_PitchBend(uint8_t channel, uint16_t pitch)
