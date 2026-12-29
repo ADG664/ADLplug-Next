@@ -1,0 +1,66 @@
+SPDX-FileCopyrightText: 2017-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: LGPL-2.1-or-later
+
+YMFM: a write to a full queue waits for room
+
+The wrappers of YMFM's OPN2 and OPNA keep the register writes in a ring of 2048 and give the chip one with every sample of its own. Nothing but an assertion looked whether the ring was full: without it, the next write went over the oldest, which was still to be written, and the count went past the size of the ring, so that its writes were made out of order and some of them twice, and the registers ended with values that were not the last ones written.
+
+What found it is ADLplug-Next's fuzz target of MIDI (fuzz/midi_synth.cc), with the assertions compiled in, on an input of 30 bytes that resets the player again and again and asks for no sample: a reset writes the registers and leaves the ring as it is.
+
+A write to a full ring now has the chip run on, a sample at a time, until the oldest write has gone to it as every other does, which leaves room. What the chip plays meanwhile is not heard. The assertions allow a ring that is full, as the one of YMFM's OPL3 in libADLMIDI does.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/ymfm_opn2.cpp b/src/chips/ymfm_opn2.cpp
+index 5740dd3..7915975 100644
+--- a/src/chips/ymfm_opn2.cpp
++++ b/src/chips/ymfm_opn2.cpp
+@@ -59,6 +59,12 @@ void YmFmOPN2::reset()
+ 
+ void YmFmOPN2::writeReg(uint32_t port, uint16_t addr, uint8_t data)
+ {
++    // Full: the chip runs on, a sample at a time, until the oldest write has
++    // gone to it as every other does, which leaves room for this one.
++    int16_t unheard[2];
++    while(m_queueCount >= (long)c_queueSize)
++        nativeGenerate(unheard);
++
+     Reg &back = m_queue[m_headPos++];
+     back.addr = port > 0 ? addr | 0x100 : addr;
+     back.data = data;
+@@ -67,7 +73,7 @@ void YmFmOPN2::writeReg(uint32_t port, uint16_t addr, uint8_t data)
+         m_headPos = 0;
+ 
+     ++m_queueCount;
+-    assert(m_queueCount < (long)c_queueSize);
++    assert(m_queueCount <= (long)c_queueSize);
+ }
+ 
+ void YmFmOPN2::writePan(uint16_t addr, uint8_t data)
+diff --git a/src/chips/ymfm_opna.cpp b/src/chips/ymfm_opna.cpp
+index 383a6f3..78dd2dd 100644
+--- a/src/chips/ymfm_opna.cpp
++++ b/src/chips/ymfm_opna.cpp
+@@ -86,6 +86,12 @@ void YmFmOPNA::reset()
+ 
+ void YmFmOPNA::writeReg(uint32_t port, uint16_t addr, uint8_t data)
+ {
++    // Full: the chip runs on, a sample at a time, until the oldest write has
++    // gone to it as every other does, which leaves room for this one.
++    int16_t unheard[2];
++    while(p->m_queueCount >= (long)c_queueSize)
++        nativeGenerate(unheard);
++
+     p->writeReg(port, addr, data);
+ }
+ 
+@@ -99,7 +105,7 @@ void YmFmOPNA_Private::writeReg(uint32_t port, uint16_t addr, uint8_t data)
+         m_headPos = 0;
+ 
+     ++m_queueCount;
+-    assert(m_queueCount < (long)YmFmOPNA::c_queueSize);
++    assert(m_queueCount <= (long)YmFmOPNA::c_queueSize);
+ }
+ 
+ void YmFmOPNA::writePan(uint16_t /*addr*/, uint8_t /*data*/)

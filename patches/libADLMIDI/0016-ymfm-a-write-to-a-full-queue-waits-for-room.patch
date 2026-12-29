@@ -1,0 +1,46 @@
+SPDX-FileCopyrightText: 2017-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: LGPL-2.1-or-later
+
+YMFM: a write to a full queue waits for room
+
+The wrappers of YMFM's OPL2 and OPL3 keep the register writes in a ring of 2048 and give the chip one with every sample. Nothing looked whether the ring was full: the next write went over the oldest, which was still to be written, and the count went past the size of the ring, so that its writes were made out of order and some of them twice, and the registers ended with values that were not the last ones written. An assertion says so in a debug build, for the OPL3. After 400 notes that were keyed on and off one after another on one chip, with no sample asked for, a note keyed on last did not sound.
+
+A write to a full ring now has the chip run on, a sample at a time, until the oldest write has gone to it as every other does, which leaves room. What the chip plays meanwhile is not heard.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/ymfm_opl2.cpp b/src/chips/ymfm_opl2.cpp
+index 15047d1..fb103df 100644
+--- a/src/chips/ymfm_opl2.cpp
++++ b/src/chips/ymfm_opl2.cpp
+@@ -58,6 +58,12 @@ void YmFmOPL2::reset()
+ 
+ void YmFmOPL2::writeReg(uint16_t addr, uint8_t data)
+ {
++    // Full: the chip runs on, a sample at a time, until the oldest write has
++    // gone to it as every other does, which leaves room for this one.
++    int16_t unheard[2];
++    while(m_queueCount >= (long)c_queueSize)
++        nativeGenerate(unheard);
++
+     Reg &back = m_queue[m_headPos++];
+     back.addr = addr;
+     back.data = data;
+diff --git a/src/chips/ymfm_opl3.cpp b/src/chips/ymfm_opl3.cpp
+index 94470d2..01678a4 100644
+--- a/src/chips/ymfm_opl3.cpp
++++ b/src/chips/ymfm_opl3.cpp
+@@ -59,6 +59,12 @@ void YmFmOPL3::reset()
+ 
+ void YmFmOPL3::writeReg(uint16_t addr, uint8_t data)
+ {
++    // Full: the chip runs on, a sample at a time, until the oldest write has
++    // gone to it as every other does, which leaves room for this one.
++    int16_t unheard[2];
++    while(m_queueCount >= (long)c_queueSize)
++        nativeGenerate(unheard);
++
+     Reg &back = m_queue[m_headPos++];
+     back.addr = addr;
+     back.data = data;

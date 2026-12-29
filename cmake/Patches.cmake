@@ -138,6 +138,10 @@ adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0013-a-program-number-past-127-is-no-instrument.patch")
 adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0014-arpeggiation-goes-by-the-time-and-not-by-the-calls.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0015-ym3812-lle-a-write-to-a-full-buffer-waits-for-room.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0016-ymfm-a-write-to-a-full-queue-waits-for-room.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0001-the-resampler-runs-the-chip-at-the-rate-asked-for.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
@@ -160,3 +164,7 @@ adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0010-a-program-number-past-127-is-no-instrument.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0011-arpeggiation-goes-by-the-time-and-not-by-the-calls.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0012-lle-a-write-to-a-full-buffer-waits-for-room.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0013-ymfm-a-write-to-a-full-queue-waits-for-room.patch")

@@ -16,6 +16,7 @@
 #include "utility/pak.h"
 #include "JuceHeader.h"
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -259,6 +260,74 @@ ADLPLUG_TEST(arpeggiation_shares_a_channel)
         if (both.turns < 115 || both.turns > 122)
             std::fprintf(stderr, "%u samples at a time: %u turns, %u and %u\n", frames_at_once, both.turns,
                          both.lower, both.higher);
+    }
+}
+
+namespace {
+
+// How loud a note of 440 Hz is, held after as many others as said that were
+// keyed on and off on one chip with no sample asked for.
+double last_note_after(unsigned emulator, int notes)
+{
+    Player pl;
+    pl.init(44100);
+    pl.set_emulator(emulator);
+    CHECK(pl.emulator() == emulator);
+    CHECK(pl.set_num_chips(1));
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_set_instrument(bank, 0, plain_tone(1));
+    pl.ensure_set_instrument(bank, 1, plain_tone(2));
+
+    // Each of another instrument than the one before, so that it writes all of
+    // its registers.
+    for (int i = 0; i < notes; ++i) {
+        const auto key = static_cast<std::uint8_t>(40 + i % 40);
+        const std::uint8_t program[2] {0xc0, static_cast<std::uint8_t>(i % 2)};
+        const std::uint8_t on[3] {0x90, key, 127}, off[3] {0x80, key, 0};
+        pl.play_midi(program, 2);
+        pl.play_midi(on, 3);
+        pl.play_midi(off, 3);
+    }
+    const std::uint8_t program[2] {0xc0, 0}, on[3] {0x90, 69, 127};
+    pl.play_midi(program, 2);
+    pl.play_midi(on, 3);
+
+    // A chip takes its writes one at a time, so the note comes as late as there
+    // are writes before it: a fifth of a second is more than all of them take.
+    std::vector<double> left(8820), right(8820);
+    pl.generate(left.data(), right.data(), 8820, 1);
+    pl.generate(left.data(), right.data(), 4410, 1);
+    double cosine = 0, sine = 0;
+    for (unsigned i = 0; i < 4410; ++i) {
+        const double angle = 2 * 3.141592653589793 * 440.0 * i / 44100.0;
+        cosine += left[i] * std::cos(angle);
+        sine += left[i] * std::sin(angle);
+    }
+    return std::hypot(cosine, sine) / 2205;
+}
+
+}  // namespace
+
+// More register writes at once than an emulator's queue holds go to the chip in
+// their order all the same, on every emulator of the build: the last note
+// sounds as it does alone.
+ADLPLUG_TEST(a_burst_of_notes_ends_with_its_last)
+{
+#if defined(ADLPLUG_OPL3)
+    constexpr int notes = 400;
+#elif defined(ADLPLUG_OPN2)
+    constexpr int notes = 200;
+#endif
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    for (unsigned emulator = 0; emulator < names.size(); ++emulator) {
+        if (names[emulator].empty())
+            continue;
+        const double alone = last_note_after(emulator, 0), last = last_note_after(emulator, notes);
+        CHECK(alone > 0.01);
+        CHECK(std::fabs(last - alone) < 0.02 * alone);
+        if (!(std::fabs(last - alone) < 0.02 * alone))
+            std::fprintf(stderr, "%s: %f alone, %f after the burst\n", names[emulator].c_str(), alone, last);
     }
 }
 

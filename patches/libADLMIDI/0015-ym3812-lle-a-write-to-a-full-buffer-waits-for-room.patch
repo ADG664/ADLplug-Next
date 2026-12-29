@@ -1,0 +1,44 @@
+SPDX-FileCopyrightText: 2023 nukeykt
+SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-2.0-or-later
+
+YM3812-LLE: a write to a full buffer waits for room
+
+With OPL_WRITEBUF_SIZE writes in the buffer, nopl2_write_buf() wrote the oldest of them to the chip itself, its address and then its data, with nopl2_cycle() run after each. While that ran, its loop found the same write at the head of the buffer, still waiting, and wrote it as well, and both took it off writebuf_size, so that the buffer lost count of its writes and the last ones were never written. After 400 notes that were keyed on and off one after another on one chip, with no sample asked for, a note keyed on last did not sound.
+
+A write to a full buffer now has the chip run on, a sample at a time, until nopl2_cycle() has written the oldest write as it writes every other, which leaves room. What the chip plays meanwhile is not heard, as before. patches/libADLMIDI/0012 does the same for YMF262-LLE.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/ym3812_lle/nopl2.c b/src/chips/ym3812_lle/nopl2.c
+index 81cde32..dec1864 100644
+--- a/src/chips/ym3812_lle/nopl2.c
++++ b/src/chips/ym3812_lle/nopl2.c
+@@ -187,21 +187,14 @@ void nopl2_write_buf(void *chip, unsigned short addr, unsigned char val)
+     opl2_writebuf *writebuf;
+     uint32_t writebuf_last;
+ 
+-    writebuf_last = chip2->writebuf_last;
+-    writebuf = &chip2->writebuf[writebuf_last];
+-
+-    if (writebuf->reg & 2)
+-    {
+-        nopl2_write2(chip2, writebuf->reg & 1, writebuf->data);
+-        nopl2_cycle(chip2);
+-
+-        nopl2_write2(chip2, writebuf->reg_2 & 1, writebuf->data_2);
+-        nopl2_cycle(chip2);
++    /* A full buffer: the chip runs on, a sample at a time, until the oldest
++       write has gone to it as every other does, which leaves room for this
++       one. */
++    while (chip2->writebuf_size >= OPL_WRITEBUF_SIZE)
+         nopl2_cycle(chip2);
+ 
+-        chip2->writebuf_cur = (writebuf_last + 1) % OPL_WRITEBUF_SIZE;
+-        --chip2->writebuf_size;
+-    }
++    writebuf_last = chip2->writebuf_last;
++    writebuf = &chip2->writebuf[writebuf_last];
+ 
+     writebuf->reg = (2 * ((addr >> 8) & 3)) | 2;
+     writebuf->data = addr & 0xFF;

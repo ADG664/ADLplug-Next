@@ -1,0 +1,102 @@
+SPDX-FileCopyrightText: 2023-2024 nukeykt
+SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-2.0-or-later
+
+YM2612-LLE, YM3438-LLE, YMF276-LLE and YM2608-LLE: a write to a full buffer waits for room
+
+With OPN_WRITEBUF_SIZE writes in the buffer, an address or a value each, nopn2_write_buffered(), nopn2f_write_buffered() and nopna_write_buffered() wrote the oldest of them to the chip themselves and then let the chip run for as many clocks as there were samples until its time, with the clock held high in every one of them. A chip whose clock does not move does nothing: the address, the value after it and everything else that was forced out so went to a chip that never took it in. After 100 notes that were keyed on and off one after another on one chip, with no sample asked for, a note keyed on last did not sound, or others were left sounding.
+
+A write to a full buffer now has the chip run on, a sample at a time, until the oldest write has gone to it as every other does, which leaves room. What the chip plays meanwhile is not heard, as before.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/nuked_lle/nopn2.c b/src/chips/nuked_lle/nopn2.c
+index 8864f63..48b9c71 100644
+--- a/src/chips/nuked_lle/nopn2.c
++++ b/src/chips/nuked_lle/nopn2.c
+@@ -157,19 +157,13 @@ void nopn2_write_buffered(void *chip_p, int port, int val)
+ {
+     nopn2_t *chip = (nopn2_t*)chip_p;
+     uint64_t time1, time2;
+-    uint64_t skip;
++    short unheard[2];
+ 
+-    if (chip->writebuf[chip->writebuf_last].port & 0x04)
+-    {
+-        nopn2_write(chip, chip->writebuf[chip->writebuf_last].port & 0X03,
+-                    chip->writebuf[chip->writebuf_last].data);
+-
+-        chip->writebuf_cur = (chip->writebuf_last + 1) % OPN_WRITEBUF_SIZE;
+-        skip = chip->writebuf[chip->writebuf_last].time - chip->writebuf_samplecnt;
+-        chip->writebuf_samplecnt = chip->writebuf[chip->writebuf_last].time;
+-        while(skip--)
+-            FMOPNA_2612_Clock(&chip->chip, 1);
+-    }
++    /* A full buffer: the chip runs on, a sample at a time, until the oldest
++       write has gone to it as every other does, which leaves room for this
++       one. */
++    while (chip->writebuf[chip->writebuf_last].port & 0x04)
++        nopn2_getsample_one_native(chip, unheard);
+ 
+     chip->writebuf[chip->writebuf_last].port = (port & 0x03) | 0x04;
+     chip->writebuf[chip->writebuf_last].data = val;
+diff --git a/src/chips/nuked_lle/nopn2f.c b/src/chips/nuked_lle/nopn2f.c
+index 7e250eb..09d884a 100644
+--- a/src/chips/nuked_lle/nopn2f.c
++++ b/src/chips/nuked_lle/nopn2f.c
+@@ -206,19 +206,13 @@ void nopn2f_write_buffered(void *chip_p, int port, int val)
+ {
+     nopn2f_t *chip = (nopn2f_t*)chip_p;
+     uint64_t time1, time2;
+-    uint64_t skip;
++    short unheard[2];
+ 
+-    if (chip->writebuf[chip->writebuf_last].port & 0x04)
+-    {
+-        nopn2f_write(chip, chip->writebuf[chip->writebuf_last].port & 0X03,
+-                    chip->writebuf[chip->writebuf_last].data);
+-
+-        chip->writebuf_cur = (chip->writebuf_last + 1) % OPN_WRITEBUF_SIZE;
+-        skip = chip->writebuf[chip->writebuf_last].time - chip->writebuf_samplecnt;
+-        chip->writebuf_samplecnt = chip->writebuf[chip->writebuf_last].time;
+-        while(skip--)
+-            FMOPN2_Clock(&chip->chip, 1);
+-    }
++    /* A full buffer: the chip runs on, a sample at a time, until the oldest
++       write has gone to it as every other does, which leaves room for this
++       one. */
++    while (chip->writebuf[chip->writebuf_last].port & 0x04)
++        nopn2f_getsample_one_native(chip, unheard);
+ 
+     chip->writebuf[chip->writebuf_last].port = (port & 0x03) | 0x04;
+     chip->writebuf[chip->writebuf_last].data = val;
+diff --git a/src/chips/nuked_lle/nopna.c b/src/chips/nuked_lle/nopna.c
+index 5a72a10..b8779b3 100644
+--- a/src/chips/nuked_lle/nopna.c
++++ b/src/chips/nuked_lle/nopna.c
+@@ -201,19 +201,13 @@ void nopna_write_buffered(void *chip_p, int port, int val)
+ {
+     nopna_t *chip = (nopna_t*)chip_p;
+     uint64_t time1, time2;
+-    uint64_t skip;
++    short unheard[2];
+ 
+-    if (chip->writebuf[chip->writebuf_last].port & 0x04)
+-    {
+-        nopna_write(chip, chip->writebuf[chip->writebuf_last].port & 0X03,
+-                    chip->writebuf[chip->writebuf_last].data);
+-
+-        chip->writebuf_cur = (chip->writebuf_last + 1) % OPN_WRITEBUF_SIZE;
+-        skip = chip->writebuf[chip->writebuf_last].time - chip->writebuf_samplecnt;
+-        chip->writebuf_samplecnt = chip->writebuf[chip->writebuf_last].time;
+-        while(skip--)
+-            FMOPNA_Clock(&chip->chip, 1);
+-    }
++    /* A full buffer: the chip runs on, a sample at a time, until the oldest
++       write has gone to it as every other does, which leaves room for this
++       one. */
++    while (chip->writebuf[chip->writebuf_last].port & 0x04)
++        nopna_getsample_one_native(chip, unheard);
+ 
+     chip->writebuf[chip->writebuf_last].port = (port & 0x03) | 0x04;
+     chip->writebuf[chip->writebuf_last].data = val;
