@@ -24,8 +24,9 @@
 # assemble first checks that <artifacts> has every pack and package the release
 # is made of, for both chips: the archives of Windows and Linux for AVX2 and for
 # AVX-512, that of macOS, and the deb and rpm packages for AVX2 and for AVX-512;
-# and the installers, for Windows, which holds both chips for both instruction
-# sets (ci/installer-windows.sh), and for macOS (ci/installer-macos.sh).
+# the installers, for Windows, which holds both chips for both instruction
+# sets (ci/installer-windows.sh), and for macOS (ci/installer-macos.sh); and the
+# PKGBUILDs for Arch Linux (ci/package-arch.sh).
 # A job that makes some fails when it has none to keep, except the jobs of
 # AVX-512, which end without any when none of their tries found a runner with
 # AVX-512 (.github/workflows/ci.yml); and a release without them would say
@@ -36,8 +37,9 @@
 # merges the packs of both chips that ci/package.sh made into one archive for
 # each system and instruction set, ADLplug-Next-<version>-<system>.zip or
 # .tar.xz, where <version> is the version to show with dashes for its + and the
-# dot before git. With the installers, named the same way
-# (ADLplug-Next-<version>-windows-x86_64-setup.exe and
+# dot before git, and those of ci/package-arch.sh into
+# ADLplug-Next-<version>-archlinux.tar.xz. With the installers, named the same
+# way (ADLplug-Next-<version>-windows-x86_64-setup.exe and
 # ADLplug-Next-<version>-macos-arm64.pkg), the deb and rpm packages of
 # ci/package.sh and ci/package-rpm.sh, and an archive of the sources with the
 # submodules, ADLplug-Next-<version>-source.tar.xz (ci/source-archive.sh), the
@@ -83,7 +85,7 @@ assemble() {  # artifacts assets notes
   assets=$(cd "$assets" && pwd)
 
   local missing=() label chip package pattern
-  for label in windows-x86_64-avx2 windows-x86_64-avx512 linux-x86_64-avx2 linux-x86_64-avx512 macos-arm64; do
+  for label in windows-x86_64-avx2 windows-x86_64-avx512 linux-x86_64-avx2 linux-x86_64-avx512 macos-arm64 archlinux; do
     for chip in adl opn; do
       if ! compgen -G "$artifacts/*/$label-$chip.tar" > /dev/null; then
         missing+=("$label-$chip.tar")
@@ -153,7 +155,7 @@ assemble() {  # artifacts assets notes
     top=ADLplug-Next-$file_version-$label
     mv "$work/$label" "$work/$top"
     case $label in
-      linux-*) tar -C "$work" -cJf "$assets/$top.tar.xz" "$top" ;;
+      linux-* | archlinux) tar -C "$work" -cJf "$assets/$top.tar.xz" "$top" ;;
       *) (cd "$work" && zip -q -r -y -X "$assets/$top.zip" "$top") ;;
     esac
   done
@@ -208,6 +210,7 @@ assemble() {  # artifacts assets notes
 - `adlplug-next_*_amd64v3.deb`, `opnplug-next_*_amd64v3.deb`: packages for Ubuntu 26.04 or later.
 - `adlplug-next-*.x86_64_v3.rpm`, `opnplug-next-*.x86_64_v3.rpm`: packages for RHEL and AlmaLinux 10 or later and openSUSE.
 - `*-windows-x86_64-avx512.zip`, `*-linux-x86_64-avx512.tar.xz`, `*_amd64v4.deb`, `*.x86_64_v4.rpm`: the same, for processors with AVX-512.
+- `*-archlinux.tar.xz`: the PKGBUILDs of the packages for Arch Linux, `adlplug-next-bin` and `opnplug-next-bin`; `makepkg -si` in the directory of either downloads the deb packages, and makes and installs its package, of the build for AVX-512 or for AVX2 as the processor has.
 - `*-source.tar.xz`: the sources these were built from, the submodules included, as their commits have them; CMake applies the patches of `patches/` when it configures them.
 - `SHA256SUMS`: the SHA-256 of every file.
 
@@ -232,6 +235,7 @@ EOF
 - The macOS files are not notarized. macOS refuses to open the installer at first: then choose Open Anyway in System Settings, Privacy & Security, and what it installs needs nothing more. From the zip archive, remove the quarantine before use, for example `xattr -dr com.apple.quarantine ADLplug-Next.vst3`.
 - The AAX plugins have no PACE signature, so only Pro Tools Developer loads them.
 - The deb packages are for Ubuntu. Debian's dpkg does not know `Architecture-Variant`, so it would install the `amd64v3` and `amd64v4` packages on any processor.
+- A package made with the PKGBUILDs is for processors like that of the computer it was made on. For another computer, name the build: `ADLplug_ARCH=avx2 makepkg`, or `ADLplug_ARCH=avx512 makepkg`.
 - LV2 has no major version, so an LV2 host takes a bundle of the builds numbered 1.99.N, as those before 2.1.0 were, for a newer version than any 2.x: remove any 1.99.N bundle of ADLplug-Next or OPNplug-Next that you installed by hand.
 EOF
     if [ -z "$release_notes" ]; then

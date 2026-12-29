@@ -1,0 +1,77 @@
+# Maintainer: Yuma Kakei <yumasansansan@gmail.com>
+#
+# SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# This file is part of ADLplug-Next. The SPDX lines name its copyright holder
+# and its license, in the machine-readable form of the REUSE specification: the
+# GNU General Public License, version 3 or any later version
+# (LICENSES/GPL-3.0-or-later.txt in the sources of ADLplug-Next).
+#
+# @NAME@ for Arch Linux, as its release has it built: the files of its deb
+# packages. A release has a build for processors with AVX2 (x86-64-v3) and one
+# for those that have AVX-512 as well (x86-64-v4), and Arch Linux has one
+# architecture for both. So makepkg downloads both, and the package gets the one
+# for the processor of the computer that makes it. For a package that goes to
+# another computer, name its build: ADLplug_ARCH=avx2 makepkg, or
+# ADLplug_ARCH=avx512 makepkg.
+
+pkgname=@PACKAGE@-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='@SUMMARY@'
+arch=('x86_64')
+url='https://github.com/yumakakei/ADLplug-Next'
+license=('AGPL-3.0-only' 'GPL-3.0-only')
+# Those from libx11 on have the libraries that JUCE opens at run time for its
+# windows (juce_XSymbols_linux.h), which nothing in the binaries names.
+depends=('alsa-lib' 'fontconfig' 'freetype2' 'glibc' 'hicolor-icon-theme' 'libgcc' 'libstdc++'
+         'libx11' 'libxcursor' 'libxext' 'libxi' 'libxinerama' 'libxrandr' 'libxrender')
+provides=("@PACKAGE@=$pkgver")
+conflicts=('@PACKAGE@')
+# The files stay as the release has them.
+options=('!strip' '!debug')
+source=("$url/releases/download/@TAG@/@PACKAGE@_${pkgver}_amd64v3.deb"
+        "$url/releases/download/@TAG@/@PACKAGE@_${pkgver}_amd64v4.deb")
+noextract=("${source[@]##*/}")
+sha256sums=('@SHA256_AVX2@'
+            '@SHA256_AVX512@')
+
+# Whether the processor has every feature given, by the names Linux gives them.
+_processor_has() {
+  local features feature
+  features=" $(grep -m 1 '^flags' /proc/cpuinfo | cut -d : -f 2) "
+  for feature; do
+    [[ $features == *" $feature "* ]] || return 1
+  done
+}
+
+package() {
+  local build=${ADLplug_ARCH:-} variant
+  if [[ -z $build ]]; then
+    if ! _processor_has avx avx2 bmi1 bmi2 f16c fma abm movbe; then
+      echo "error: @NAME@ needs a processor with AVX2 (x86-64-v3), and this computer's has none" >&2
+      return 1
+    fi
+    build=avx2
+    if _processor_has avx512f avx512bw avx512cd avx512dq avx512vl; then
+      build=avx512
+    fi
+  fi
+  case $build in
+    avx2) variant=amd64v3 ;;
+    avx512) variant=amd64v4 ;;
+    *) echo "error: ADLplug_ARCH is '$build', and the builds are avx2 and avx512" >&2; return 1 ;;
+  esac
+  echo "The build for $build goes into the package."
+
+  bsdtar -xf "@PACKAGE@_${pkgver}_$variant.deb" data.tar.xz
+  bsdtar -xf data.tar.xz -C "$pkgdir"
+
+  # The licenses, and the terms of the instrument banks, where Arch Linux keeps
+  # such texts. Debian's copyright file is one of them under another name.
+  install -d "$pkgdir/usr/share/licenses"
+  mv "$pkgdir/usr/share/doc/@PACKAGE@" "$pkgdir/usr/share/licenses/$pkgname"
+  rm "$pkgdir/usr/share/licenses/$pkgname/copyright"
+  rmdir "$pkgdir/usr/share/doc"
+}
