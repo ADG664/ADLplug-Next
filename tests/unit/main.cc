@@ -6,8 +6,10 @@
 // GNU General Public License, version 3 or any later version
 // (LICENSES/GPL-3.0-or-later.txt).
 //
-//     ADLplug_unit_tests <name>    runs one test
-//     ADLplug_unit_tests --list    lists the tests
+// The programs of tests, ADLplug_unit_tests and ADLplug_editor_tests:
+//
+//     <program> <name>    runs one test
+//     <program> --list    lists the tests
 
 #include "test.h"
 #include <cstdio>
@@ -50,7 +52,7 @@ int main(int argc, char *argv[])
         return 0;
     }
     if (argc != 2) {
-        std::fprintf(stderr, "usage: ADLplug_unit_tests <name> | --list\n");
+        std::fprintf(stderr, "usage: <program> <name> | --list\n");
         return 2;
     }
 

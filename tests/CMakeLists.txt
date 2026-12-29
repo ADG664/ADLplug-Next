@@ -8,6 +8,8 @@
 #
 # The tests, registered with CTest when ADLplug_BUILD_TESTS is on:
 #  - unit.<name>: each ADLPLUG_TEST in unit/, run by ADLplug_unit_tests;
+#  - editor.<name>: each ADLPLUG_TEST in editor/, run by ADLplug_editor_tests,
+#    which needs a display;
 #  - bankgen.greyzone: tools/bankgen with the banks of the grey zone;
 #  - format.*: the compatibility that the VST3 plugin declares, and pluginval
 #    and lv2lint validating the plugins, when they are installed;
@@ -179,20 +181,30 @@ adlplug_own_sources(${ADLplug_UNIT_TEST_SOURCES} ${ADLplug_UNIT_TESTED_SOURCES})
 adlplug_embed_banks("${PROJECT_SOURCE_DIR}/sources/resources.c")
 add_dependencies(ADLplug_unit_tests ADLplug_banks)
 
-foreach(source IN LISTS ADLplug_UNIT_TEST_SOURCES)
-  file(STRINGS "${source}" declarations REGEX "^ADLPLUG_TEST\\([A-Za-z0-9_]+\\)")
-  foreach(declaration IN LISTS declarations)
-    string(REGEX REPLACE "^ADLPLUG_TEST\\(([A-Za-z0-9_]+)\\).*$" "\\1" name "${declaration}")
-    if(name IN_LIST ADLplug_UNIT_TESTS_LEFT_OUT)
-      continue()
-    endif()
-    add_test(NAME "unit.${name}" COMMAND ADLplug_unit_tests "${name}")
-    # A test that cannot run on the machine it runs on exits with Test::skipped
-    # (unit/test.h).
-    set_tests_properties("unit.${name}" PROPERTIES SKIP_RETURN_CODE 77)
+# Registers each ADLPLUG_TEST of the sources, which <program> runs by its name, as
+# <prefix>.<name>. LEFT_OUT names those that the build compiles out, and
+# PROPERTIES gives the tests more properties.
+function(adlplug_register_tests program prefix)
+  cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "SOURCES;LEFT_OUT;PROPERTIES")
+  foreach(source IN LISTS arg_SOURCES)
+    file(STRINGS "${source}" declarations REGEX "^ADLPLUG_TEST\\([A-Za-z0-9_]+\\)")
+    foreach(declaration IN LISTS declarations)
+      string(REGEX REPLACE "^ADLPLUG_TEST\\(([A-Za-z0-9_]+)\\).*$" "\\1" name "${declaration}")
+      if(name IN_LIST arg_LEFT_OUT)
+        continue()
+      endif()
+      add_test(NAME "${prefix}.${name}" COMMAND ${program} "${name}")
+      # A test that cannot run on the machine it runs on exits with Test::skipped
+      # (unit/test.h).
+      set_tests_properties("${prefix}.${name}" PROPERTIES SKIP_RETURN_CODE 77 ${arg_PROPERTIES})
+    endforeach()
   endforeach()
-endforeach()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ADLplug_UNIT_TEST_SOURCES})
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${arg_SOURCES})
+endfunction()
+
+adlplug_register_tests(ADLplug_unit_tests unit
+  SOURCES ${ADLplug_UNIT_TEST_SOURCES}
+  LEFT_OUT ${ADLplug_UNIT_TESTS_LEFT_OUT})
 
 # The generator with the banks of the grey zone too, into a pack of its own.
 # The build leaves them out by default, and they need what the other banks do
@@ -201,6 +213,41 @@ add_test(NAME bankgen.greyzone
   COMMAND ADLplug_bankgen ${ADLplug_BANKGEN_ARGS} --greyzone
     --pak "${CMAKE_CURRENT_BINARY_DIR}/greyzone/banks.pak"
     --notices "${CMAKE_CURRENT_BINARY_DIR}/greyzone/${ADLplug_NAME}-banks.txt")
+
+# --------------------------------------------------------------------------
+# Editor tests
+#
+# The dialogs of the editor, driven as a person drives them. The program links
+# the plugin's own code, the static library that juce_add_plugin() makes of it
+# with JUCE's modules in it, as the plugin's formats do: what is driven is what
+# ships, and nothing is compiled twice. The headers of the modules and what they
+# were compiled with are private to that library, so they are taken from it here,
+# as JUCE takes them for the formats (_juce_link_plugin_wrapper()): linking the
+# modules themselves would compile them into the program again.
+
+set(ADLplug_EDITOR_TEST_SOURCES "editor/dialog_tests.cc")
+add_executable(ADLplug_editor_tests "unit/main.cc" ${ADLplug_EDITOR_TEST_SOURCES})
+adlplug_set_language_standard(ADLplug_editor_tests)
+target_include_directories(ADLplug_editor_tests SYSTEM PRIVATE
+  "${ADLplug_JUCE_LIBRARY_CODE}"
+  "$<TARGET_PROPERTY:juce::juce_core,INTERFACE_INCLUDE_DIRECTORIES>")
+target_compile_definitions(ADLplug_editor_tests PRIVATE "$<TARGET_PROPERTY:ADLplug,COMPILE_DEFINITIONS>")
+target_link_libraries(ADLplug_editor_tests PRIVATE ADLplug)
+adlplug_own_sources(${ADLplug_EDITOR_TEST_SOURCES})
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # X errors are printed rather than fatal, as in tools/render
+  # (tools/render/x_errors.h).
+  find_package(X11 REQUIRED)
+  target_sources(ADLplug_editor_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/render/x_errors.cc")
+  target_link_libraries(ADLplug_editor_tests PRIVATE X11::X11)
+  adlplug_own_sources("${PROJECT_SOURCE_DIR}/tools/render/x_errors.cc")
+endif()
+
+# They open windows, as render.editor does, so where there is no display they are
+# left out with it (ci/test.sh --no-gui).
+adlplug_register_tests(ADLplug_editor_tests editor
+  SOURCES ${ADLplug_EDITOR_TEST_SOURCES}
+  PROPERTIES LABELS gui TIMEOUT 600)
 
 # --------------------------------------------------------------------------
 # Format tests

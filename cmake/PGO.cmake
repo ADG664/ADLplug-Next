@@ -175,8 +175,10 @@ function(adlplug_pgo_train)
   # JUCE's modules with settings of its own, which the profile of the plugin
   # does not match either ("function control flow change detected"). The
   # programs that replay the fuzz targets' inputs (fuzz/) are among them: they
-  # compile the plugin's sources again, with settings of their own.
-  set(programs ADLplug_bankgen ADLplug_render ADLplug_unit_tests)
+  # compile the plugin's sources again, with settings of their own. The tests of
+  # the editor compile nothing but themselves, and link the plugin's own code,
+  # which has the profile.
+  set(programs ADLplug_bankgen ADLplug_render ADLplug_unit_tests ADLplug_editor_tests)
   if(ADLplug_BUILD_TESTS OR ADLplug_BUILD_FUZZERS)
     get_property(fuzz_programs DIRECTORY "${CMAKE_SOURCE_DIR}/fuzz" PROPERTY BUILDSYSTEM_TARGETS)
     list(APPEND programs ${fuzz_programs})
