@@ -34,7 +34,8 @@
 //       the title of the bank; as 0x16, the resampling, and as 0x17, set the
 //       resampling as the editor does, to one of the designs it names (a byte:
 //       which, and in its top bit the library's straight line instead of the
-//       plugin's own filter), which the worker then designs
+//       plugin's own filter), which the worker then designs and makes the
+//       player again for (twice at most)
 //   2   load an instrument into a bank and a program (four bytes: the two halves
 //       of the bank's number, the program, and what else the message carries)
 //   3   make an instrument, 4 delete one, 5 delete the bank, 6 rename the bank,
@@ -91,14 +92,17 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string_view>
+#include <thread>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -129,6 +133,9 @@ using Native_Instrument = OPN2_Instrument;
 // state over.
 constexpr unsigned records_max = 512;
 constexpr unsigned prepares_max = 1;
+// Settings of the resampling, each of which has the worker design a filter,
+// which takes a part of a second, and more under a sanitizer.
+constexpr unsigned resamplings_max = 2;
 
 // How many instruments the check that reads every program may look at while the
 // records run; the check after the last record reads them all.
@@ -238,9 +245,12 @@ Instrument instrument_from(Input &input, unsigned choice, const Instrument &held
 }
 
 // The bookkeeping of the banks, on its own: what the plugin holds has to hold
-// together whether or not anybody is told about it.
-void check_slots(const AdlplugAudioProcessor &processor, unsigned &lookups_left)
+// together whether or not anybody is told about it. It is read with the player
+// locked, here and below, as everything is that is not the audio thread's: the
+// worker changes the player, and makes it again, on a thread of its own.
+void check_slots(AdlplugAudioProcessor &processor, unsigned &lookups_left)
 {
+    const std::unique_lock<std::mutex> lock = processor.acquire_player_nonrt();
     Bank_Manager &bm = processor.bank_manager();
     const std::array<Bank_Manager::Bank_Info, bank_reserve_size> &infos = bm.bank_infos();
 
@@ -282,8 +292,9 @@ void check_slots(const AdlplugAudioProcessor &processor, unsigned &lookups_left)
 // What the plugin tells the editor has to be what the plugin holds. The
 // notifications go out at the end of the block that handles the messages, so
 // this reads them against the state the same block left behind.
-void check_notification(const AdlplugAudioProcessor &processor, const Buffered_Message &msg)
+void check_notification(AdlplugAudioProcessor &processor, const Buffered_Message &msg)
 {
+    const std::unique_lock<std::mutex> lock = processor.acquire_player_nonrt();
     Bank_Manager &bm = processor.bank_manager();
     const std::array<Bank_Manager::Bank_Info, bank_reserve_size> &infos = bm.bank_infos();
 
@@ -332,9 +343,21 @@ void check_notification(const AdlplugAudioProcessor &processor, const Buffered_M
     }
 }
 
+// The instrument that the plugin holds in a program of a bank, a blank one where
+// it holds none.
+Instrument held_instrument(AdlplugAudioProcessor &processor, const Bank_Id &bank, unsigned program)
+{
+    const std::unique_lock<std::mutex> lock = processor.acquire_player_nonrt();
+    Instrument held;
+    processor.bank_manager().find_program(bank, program, held);
+    return held;
+}
+
 // One block of audio, which is where everything happens; the notifications it
-// sends are read back and, if the state has settled, checked.
-void play_block(AdlplugAudioProcessor &processor, unsigned frames, bool check)
+// sends are read back and, if the state has settled, checked. Answers whether
+// one of them says that the processor has the settings of the resampling given.
+bool play_block(AdlplugAudioProcessor &processor, unsigned frames, bool check,
+                const Resampling_Settings *awaited = nullptr)
 {
     std::array<float, block_size> left {};
     std::array<float, block_size> right {};
@@ -351,12 +374,16 @@ void play_block(AdlplugAudioProcessor &processor, unsigned frames, bool check)
     for (unsigned i = 0; i < frames; ++i)
         FUZZ_CHECK(std::isfinite(left[i]) && std::isfinite(right[i]));
 
+    bool answered = false;
     Simple_Fifo &queue = processor.message_queue_to_ui_rt();
     while (const Buffered_Message msg = Messages::read(queue)) {
         if (check)
             check_notification(processor, msg);
+        if (awaited != nullptr && msg.header.tag == std::to_underlying(Fx_Message::NotifyResampling))
+            answered = answered || Messages::body<Messages::Fx::NotifyResampling>(msg).settings == *awaited;
         Messages::finish_read(queue, msg);
     }
+    return answered;
 }
 
 // A message to the processor, as the editor writes one; false when the queue had
@@ -366,6 +393,25 @@ bool send(AdlplugAudioProcessor &processor, Fill &&fill)
 {
     const std::shared_ptr<Simple_Fifo> queue = processor.message_queue_for_ui();
     return queue && Messages::send<T>(*queue, std::forward<Fill>(fill));
+}
+
+// Sets the resampling as the editor does, and plays on until the processor says
+// that it has it. The worker designs the filter and makes the player again
+// around it, and the bookkeeping of the banks with the player. Until it has, a
+// check could compare what the old player said with what the new one holds, and
+// a state saved before preparing the plugin again with one that has the new
+// settings: the plugin would be right both times, and the check wrong.
+void set_resampling(AdlplugAudioProcessor &processor, const Resampling_Settings &settings)
+{
+    // The queue may be full of what came before; a block makes room.
+    while (!send<Messages::User::SetResampling>(processor, [&settings](auto &body) { body.settings = settings; }))
+        play_block(processor, block_size, false);
+    // The worker may have an instrument to measure to its end first.
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(50);
+    while (!play_block(processor, block_size, false, &settings)) {
+        FUZZ_CHECK(std::chrono::steady_clock::now() < end);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
 }
 
 // A name into a field of a message: a field is of a fixed size and carries a
@@ -521,6 +567,7 @@ int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size)
 
     unsigned records_left = records_max;
     unsigned prepares_left = prepares_max;
+    unsigned resamplings_left = resamplings_max;
     unsigned lookups_left = lookups_max;
 
     while (!kind && !input.done() && records_left-- > 0) {
@@ -542,15 +589,16 @@ int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size)
             if (value == 7) {
                 // The resampling as the editor sets it: one of the designs it
                 // names, run by the plugin's own filter or left to the library's
-                // straight line. The processor hands it to the worker, which
-                // designs the filter and makes the player again around it.
+                // straight line.
                 const std::uint8_t how = input.byte();
+                if (resamplings_left == 0)
+                    break;
+                --resamplings_left;
                 Resampling_Settings settings;
                 settings.own_filter = (how & 0x80u) == 0;
                 FUZZ_CHECK(resampling_preset(resampling_preset_names[how % resampling_preset_names.size()],
                                              settings.design));
-                send<Messages::User::SetResampling>(processor,
-                    [&settings](auto &body) { body.settings = settings; });
+                set_resampling(processor, settings);
                 break;
             }
             switch (value & 7u) {
@@ -587,8 +635,7 @@ int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size)
             const Bank_Id bank = bank_from(input, percussive);
             const std::uint8_t program = input.byte();
             const std::uint8_t how = input.byte();
-            Instrument held;
-            processor.bank_manager().find_program(bank, program, held);
+            const Instrument held = held_instrument(processor, bank, program);
             const Instrument ins = instrument_from(input, value >> 2, held);
             send<Messages::User::LoadInstrument>(processor, [&](auto &body) {
                 body.part = how;
@@ -693,8 +740,7 @@ int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size)
             const std::uint8_t program = input.byte();
             const auto kon = static_cast<std::uint16_t>(input.two_bytes());
             const auto koff = static_cast<std::uint16_t>(input.two_bytes());
-            Instrument held;
-            processor.bank_manager().find_program(bank, program, held);
+            const Instrument held = held_instrument(processor, bank, program);
             const Instrument ins = instrument_from(input, value >> 2, held);
             send<Messages::Worker::MeasurementResult>(processor, [&](auto &body) {
                 body.bank = bank;
