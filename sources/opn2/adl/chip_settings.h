@@ -50,7 +50,9 @@ struct Emulator_Icons {
 
 struct Chip_Settings {
     unsigned emulator = 0;
-    unsigned chip_count = 2;
+    // Four chips of six channels play 24 notes at once, the least that General
+    // MIDI asks of a synthesizer. OPNplug started with two.
+    unsigned chip_count = 4;
     unsigned chip_type = 0;
     // How the library takes a channel of the chip for a new note: -1 is the
     // choice it makes for itself, out of the volume model and the kind of music,

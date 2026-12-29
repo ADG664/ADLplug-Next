@@ -28,6 +28,19 @@ ADLPLUG_TEST(chip_settings_round_trip)
     CHECK(back == cs);
 }
 
+// General MIDI asks a synthesizer for 24 notes at once at the least, and a plugin
+// that has just been opened plays that many: an OPL3 has 18 channels, and an
+// OPN2 or an OPNA has 6.
+ADLPLUG_TEST(chip_settings_start_with_the_notes_that_general_midi_asks_for)
+{
+#if defined(ADLPLUG_OPL3)
+    constexpr unsigned channels = 18;
+#elif defined(ADLPLUG_OPN2)
+    constexpr unsigned channels = 6;
+#endif
+    CHECK(Chip_Settings{}.chip_count * channels >= 24u);
+}
+
 // A project saved before the way of taking a channel was a setting holds no such
 // property, and the library's own choice is what it played with.
 ADLPLUG_TEST(chip_settings_without_the_channel_allocation)

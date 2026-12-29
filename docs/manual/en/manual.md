@@ -250,7 +250,7 @@ The light bulb stops every note and sets *4 ops* for the banks loaded: none if t
 
 ### OPNplug-Next
 
-An OPN2 has 6 channels, each of which plays one voice of 4 operators.
+An OPN2 has 6 channels, each of which plays one voice of 4 operators. The plugin starts with 4 chips, which play 24 voices, and a note that is still fading out counts as one. If notes are cut off in a busy piece, or an instrument sounds right alone and wrong with the others, set *Chips* higher.
 
 *Rate* sets the clock and the rate that the chip runs at: those of the OPN2 (*OPN2 53 kHz*, 53267 samples a second) or those of the OPNA (*OPNA 55 kHz*, 55466). A bank file says which its instruments were made for, and loading it sets *Rate*.
 
@@ -278,7 +278,7 @@ An emulator core is a program that recreates a sound chip in software. For the s
 
 The button next to *Core* shows the core in use, whose name its tooltip gives. A click on it opens the emulator menu: every core of the plugin, the default first, then *Channel allocation* and *Resampling...*. While the plugin changes its core, its number of chips, its *4 ops* or its *Channel allocation*, it is silent for a moment, and MIDI that comes from the host meanwhile is not played.
 
-*Speed* below is how many times faster than real time a core played nine notes on one chip at 44.1 kHz, on an Intel Core i7-1360P: at 100×, one second of sound takes 0.01 seconds to make. An instance runs two chips at first. With *full panning*, a sound can sit anywhere between left and right; without it, only on the left, in the centre or on the right. The OPL2 is mono.
+*Speed* below is how many times faster than real time a core played nine notes on one chip at 44.1 kHz, on an Intel Core i7-1360P: at 100×, one second of sound takes 0.01 seconds to make. ADLplug-Next runs two chips at first, and OPNplug-Next four. With *full panning*, a sound can sit anywhere between left and right; without it, only on the left, in the centre or on the right. The OPL2 is mono.
 
 **ADLplug-Next**
 
