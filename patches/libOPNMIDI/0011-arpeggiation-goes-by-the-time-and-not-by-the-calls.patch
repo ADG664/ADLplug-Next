@@ -1,0 +1,87 @@
+SPDX-FileCopyrightText: 2010-2014 Joel Yliluoma <bisqwit@iki.fi>
+SPDX-FileCopyrightText: 2017-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Arpeggiation goes by the time, and not by the calls
+
+With automatic arpeggiation on, the notes that share a channel of the chip take turns, and updateArpeggio() counts the turns: once for every call, which is once for every 512 samples or for every buffer that is asked for, where that is shorter. "Ignore amount. Assume we get a constant rate", as the code left out above it has it. A plugin is asked for what its host's buffers hold, so the notes took turns four times as fast with buffers of 64 samples as with 256, and the same project sounded different on two computers.
+
+The count now follows the time that goes by, which updateArpeggio() is given: a step for every 256 samples at 48000 Hz. That is the pace that ADLplug had, which asks for 256 samples at a time where the host's buffers hold as many. Without automatic arpeggiation, which is off unless it is asked for, nothing changes.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/opnmidi_midiplay.cpp b/src/opnmidi_midiplay.cpp
+index cc26c63..921f689 100644
+--- a/src/opnmidi_midiplay.cpp
++++ b/src/opnmidi_midiplay.cpp
+@@ -68,7 +68,8 @@ OPNMIDIplay::OPNMIDIplay(unsigned long sampleRate) :
+ #endif
+     m_sysExDeviceId(0),
+     m_synthMode(Mode_XG),
+-    m_arpeggioCounter(0)
++    m_arpeggioCounter(0),
++    m_arpeggioTime(0.0)
+ #if defined(ADLMIDI_AUDIO_TICK_HANDLER)
+     , m_audioTickCounter(0)
+ #endif
+@@ -168,6 +169,7 @@ void OPNMIDIplay::applySetup()
+ #endif
+     // Reset the arpeggio counter
+     m_arpeggioCounter = 0;
++    m_arpeggioTime = 0.0;
+ }
+ 
+ void OPNMIDIplay::partialReset()
+@@ -198,6 +200,7 @@ void OPNMIDIplay::resetMIDI()
+     m_sysExDeviceId = 0;
+     m_synthMode = Mode_XG;
+     m_arpeggioCounter = 0;
++    m_arpeggioTime = 0.0;
+ 
+     std::memset(m_midiDevices, 0, sizeof(m_midiDevices));
+     std::memset(m_currentMidiDevice, 0, sizeof(m_currentMidiDevice));
+@@ -1778,7 +1781,7 @@ size_t OPNMIDIplay::chooseDevice(const char *name, size_t len)
+     return n;
+ }
+ 
+-void OPNMIDIplay::updateArpeggio(double) // amount = amount of time passed
++void OPNMIDIplay::updateArpeggio(double amount) // amount = amount of time passed
+ {
+     // If there is an adlib channel that has multiple notes
+     // simulated on the same channel, arpeggio them.
+@@ -1789,6 +1792,7 @@ void OPNMIDIplay::updateArpeggio(double) // amount = amount of time passed
+     {
+         if(m_arpeggioCounter != 0)
+             m_arpeggioCounter = 0;
++        m_arpeggioTime = 0.0;
+         return;
+     }
+ 
+@@ -1812,7 +1816,12 @@ void OPNMIDIplay::updateArpeggio(double) // amount = amount of time passed
+ #   endif
+ #endif
+ 
+-    ++m_arpeggioCounter;
++    // The notes that share a channel take turns as time goes by, and not as this
++    // is called, which is once for every buffer that is asked for, however short
++    // it is. A step is 256 samples at 48000 Hz.
++    const double step = 256.0 / 48000.0;
++    for(m_arpeggioTime += amount; m_arpeggioTime >= step; m_arpeggioTime -= step)
++        ++m_arpeggioCounter;
+ 
+     for(uint32_t c = 0; c < synth.m_numChannels; ++c)
+     {
+diff --git a/src/opnmidi_midiplay.hpp b/src/opnmidi_midiplay.hpp
+index 67a8cdf..9677e72 100644
+--- a/src/opnmidi_midiplay.hpp
++++ b/src/opnmidi_midiplay.hpp
+@@ -703,6 +703,8 @@ private:
+     std::vector<OpnChannel> m_chipChannels;
+     //! Counter of arpeggio processing
+     size_t m_arpeggioCounter;
++    //! Seconds since the counter of arpeggio processing was last increased
++    double m_arpeggioTime;
+ 
+ #if defined(ADLMIDI_AUDIO_TICK_HANDLER)
+     //! Audio tick counter

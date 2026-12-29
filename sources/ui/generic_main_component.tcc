@@ -750,6 +750,9 @@ void Generic_Main_Component<T>::build_chip_menu(PopupMenu &menu)
         modes.addItem(chan_alloc_first_id + i, parameter.choices[i], true, i == chosen);
     menu.addSeparator();
     menu.addSubMenu("Channel allocation", modes);
+    // And what becomes of the notes when no channel is free: a tick beside it says
+    // that they share one.
+    menu.addItem(arpeggio_id, parameter_block_->p_arpeggio->getName(64), true, chip_settings_.arpeggio);
 
     // How the chip's samples become the host's rate. It is no parameter -- every
     // change designs a filter -- so it opens an editor of its own rather than
@@ -774,14 +777,18 @@ void Generic_Main_Component<T>::select_chip_setting_by_menu(std::function<void(i
 template <class T>
 void Generic_Main_Component<T>::apply_chip_menu_choice(int selection)
 {
-    const auto choose = [](AudioParameterChoice &parameter, int index) {
+    const auto choose = [](auto &parameter, auto value) {
         parameter.beginChangeGesture();
-        parameter = index;
+        parameter = value;
         parameter.endChangeGesture();
     };
 
     if (selection == resampling_id) {
         open_resampling_editor();
+        return;
+    }
+    if (selection == arpeggio_id) {
+        choose(*parameter_block_->p_arpeggio, !chip_settings_.arpeggio);
         return;
     }
 

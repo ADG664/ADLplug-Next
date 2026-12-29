@@ -181,6 +181,8 @@ void Parameter_Block::setup_parameters(AudioProcessorEx &p)
                                            "Any released" };
     p_chan_alloc = add_parameter_since<Pt::Choice>(3, p, Parameter_Tag::chip, "chan_alloc",
         "Channel allocation", chan_alloc_choices, cs.chan_alloc + 1);
+    // And whether notes share a channel when none is free.
+    p_arpeggio = add_parameter_since<Pt::Bool>(4, p, Parameter_Tag::chip, "arpeggio", "Arpeggiation", cs.arpeggio);
 }
 
 // As the parameters hold them, which is how states keep them too; the player
@@ -192,6 +194,7 @@ Chip_Settings Parameter_Block::chip_settings() const
     cs.chip_count = static_cast<unsigned>(p_nchip->get());
     cs.fourop_count = static_cast<unsigned>(p_n4op->get());
     cs.chan_alloc = p_chan_alloc->getIndex() - 1;
+    cs.arpeggio = p_arpeggio->get();
     return cs;
 }
 
@@ -211,6 +214,7 @@ void Parameter_Block::set_chip_settings(const Chip_Settings &cs)
     *p_nchip = static_cast<int>(cs.chip_count);
     *p_n4op = static_cast<int>(cs.fourop_count);
     *p_chan_alloc = cs.chan_alloc + 1;
+    *p_arpeggio = cs.arpeggio;
 }
 
 void Parameter_Block::set_global_parameters(const Instrument_Global_Parameters &gp)

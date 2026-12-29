@@ -256,12 +256,12 @@ OPN2 には 6 つのチャンネルがあり，それぞれが 4 オペレータ
 
 ### アルペジオ
 
-すべてのチャンネルが使われていて，新しい音が使えるチャンネルがないとき，プラグインは 1 つのチャンネルを 2 つ以上の音で分け合い，すばやく切り替えて鳴らします．このアルペジオによって，実際より多くの音が鳴っているように聞こえますが，耳につく歪みも生まれ，不快に聞こえることがあります．
+すべてのチャンネルが使われているとき，新しい音は，鳴っている音のチャンネルを奪い，その音は途切れます．エミュレータメニューの「Arpeggiation」をオンにすると，代わりに，同じ楽器の音が 1 つのチャンネルを分け合い，プラグインがすばやく切り替えて鳴らします．実際より多くの音が鳴っているように聞こえますが，耳につく歪みも生まれ，不快に聞こえることがあります．最初はオフです．ADLplug と OPNplug は常にこの動作をしていたので，それらで保存したプロジェクトを開くと，オンになります．
 
 - [「Harpsichord」の楽器で弾いた和音（アルペジオなし）](../resources/arpeggio-no.opus)
 - [同じ和音（アルペジオあり）](../resources/arpeggio-yes.opus)
 
-アルペジオが起きるのは，音の数が足りないからです．チップを増やすか，ADLplug-Next では 4 オペレータの音を増やしてください．
+どちらの場合も，鳴らせる音の数が足りていません．チップを増やすか，ADLplug-Next では 4 オペレータの音を増やしてください．
 
 ### 新しい音へのチャンネルの割り当て方
 
@@ -276,7 +276,7 @@ OPN2 には 6 つのチャンネルがあり，それぞれが 4 オペレータ
 
 エミュレータコア（以下，コア）は，音源チップの動作をソフトウェアで再現するプログラムです．同じチップでも，コアによって音の忠実さや，CPU をどれだけ使うかが異なります．
 
-「Core」の横のボタンには，使っているコアが表示され，ツールチップにその名前が出ます．このボタンを押すとエミュレータメニューが開き，プラグインのすべてのコア（デフォルトのコアが先頭），「Channel allocation」，「Resampling...」が並びます．コア，チップの数，「4 ops」，「Channel allocation」を変えると，プラグインは少しの間無音になり，その間にホストから届いた MIDI は鳴りません．
+「Core」の横のボタンには，使っているコアが表示され，ツールチップにその名前が出ます．このボタンを押すとエミュレータメニューが開き，プラグインのすべてのコア（デフォルトのコアが先頭），「Channel allocation」，「Arpeggiation」，「Resampling...」が並びます．コア，チップの数，「4 ops」，「Channel allocation」，「Arpeggiation」を変えると，プラグインは少しの間無音になり，その間にホストから届いた MIDI は鳴りません．
 
 表の*速度*は，Intel Core i7-1360P で 1 つのチップに 9 音を 44.1 kHz で鳴らしたとき，リアルタイムの何倍の速さで処理できたかを表します．たとえば 100× なら，1 秒分の音を 0.01 秒で作ることができます．最初に動かすチップの数は，ADLplug-Next では 2，OPNplug-Next では 4 です．*フルパンニング*に対応したコアでは，音を左右の好きな位置に置けますが，対応していないコアでは，左・中央・右のいずれかにしか置けません．OPL2 はモノラルです．
 
@@ -415,13 +415,13 @@ OPNplug-Next では，「LFO enabled」でチップの LFO をオンにし，そ
 
 - バンクとプログラム（変更も含む）と，タイトル
 - 各パートが選んでいるプログラム
-- コア，チップの数，「4 ops」，「Rate」，「Channel allocation」
+- コア，チップの数，「4 ops」，「Rate」，「Channel allocation」，「Arpeggiation」
 - 全体の設定と，変換の設定（「Resampling...」）
 - エディタに表示しているパートと，「Volume」
 
 パソコンのキーのオクターブと，システムエクスクルーシブがライブラリの中で変えたもの（モード，マスターボリューム，チャンネルのコントローラ）は保存されません．
 
-バンクファイル（`.wopl`，`.wopn`）には，バンク，そのプログラムと名前，全体の設定（ADLplug-Next では「Volume model」「Deep tremolo」「Deep vibrato」「MT-32」，OPNplug-Next では LFO と「Rate」）が保存されます．コア，チップの数，「4 ops」，「Channel allocation」は保存されません．
+バンクファイル（`.wopl`，`.wopn`）には，バンク，そのプログラムと名前，全体の設定（ADLplug-Next では「Volume model」「Deep tremolo」「Deep vibrato」「MT-32」，OPNplug-Next では LFO と「Rate」）が保存されます．コア，チップの数，「4 ops」，「Channel allocation」，「Arpeggiation」は保存されません．
 
 各プラグインには，すべてのインスタンスで共通の設定ファイルもあります．中身は，最後にバンクや楽器を読み込んだり保存したりしたフォルダと，パソコンのキーの配列です（キーの割り当ては，このファイルで書き換えられます）．
 
@@ -437,7 +437,7 @@ OPNplug-Next の設定ファイルは，同じ場所の `OPNplug-Next.ini` で�
 
 - 「Master volume」（「Volume」）
 - 各パートの各オペレータの「Level」．ADLplug-Next では「[Part 1] Carrier 1 Level」などの名前で（「Modulator 1」「Carrier 1」「Modulator 2」「Carrier 2」が，エディタのオペレータ 1〜4 にあたります），OPNplug-Next では「[Part 1] Operator 1 Level」などの名前で見えます．
-- 「Emulator」，「Chip count」，「4op channel count」（ADLplug-Next）または「Chip type」（「Rate」．OPNplug-Next），「Volume model」，「Deep tremolo」「Deep vibrato」「MT-32 defaults」（ADLplug-Next）または「LFO enable」「LFO frequency」（OPNplug-Next），「Channel allocation」
+- 「Emulator」，「Chip count」，「4op channel count」（ADLplug-Next）または「Chip type」（「Rate」．OPNplug-Next），「Volume model」，「Deep tremolo」「Deep vibrato」「MT-32 defaults」（ADLplug-Next）または「LFO enable」「LFO frequency」（OPNplug-Next），「Channel allocation」，「Arpeggiation」
 
 オペレータのレベルをオートメーションすると，エディタで変えたときと同じく，そのパートが選んでいるプログラムが変わります．
 

@@ -19,8 +19,9 @@
 //   byte 0  the emulator, one more than its number
 //   byte 1  the chips, one more than how many (one or two)
 //   byte 2  the settings that are on or off: 4 soft panning, and for OPL3
-//           1 deep tremolo, 2 deep vibrato, 8 the MT-32 defaults; for OPN2
-//           1 the LFO, and the bits above the fourth its frequency
+//           1 deep tremolo, 2 deep vibrato, 8 the MT-32 defaults, 16
+//           arpeggiation; for OPN2 1 the LFO, 8 arpeggiation, and the bits
+//           above the fourth the LFO's frequency
 //   byte 3  the volume model, one more than its number
 //   byte 4  OPL3: the four-operator channels, one more than how many
 //           OPN2: the chip type, one more than its number
@@ -189,9 +190,11 @@ bool apply_settings(Player &pl, Input &input, unsigned &chips_left)
     pl.set_deep_tremolo((flags & 1u) != 0);
     pl.set_deep_vibrato((flags & 2u) != 0);
     pl.set_mt32_defaults((flags & 8u) != 0);
+    pl.set_arpeggio((flags & 16u) != 0);
 #elif defined(ADLPLUG_OPN2)
     pl.set_lfo_enabled((flags & 1u) != 0);
     pl.set_lfo_frequency(static_cast<int>((flags >> 4) & 7u));
+    pl.set_arpeggio((flags & 8u) != 0);
 #endif
 
     if (given(input.byte(), value))

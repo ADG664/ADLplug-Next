@@ -36,6 +36,7 @@ struct Parameter_Block : Basic_Parameter_Block {
     AudioParameterInt *p_nchip = nullptr;
     AudioParameterInt *p_n4op = nullptr;
     AudioParameterChoice *p_chan_alloc = nullptr;
+    AudioParameterBool *p_arpeggio = nullptr;
 
     struct Operator {
         AudioParameterInt *p_attack = nullptr;

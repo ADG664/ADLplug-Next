@@ -20,11 +20,13 @@ ADLPLUG_TEST(chip_settings_round_trip)
     cs.emulator = 3;
     cs.chip_count = 7;
     cs.chan_alloc = 2;
+    cs.arpeggio = true;
 
     const Chip_Settings back = Chip_Settings::from_properties(cs.to_properties());
     CHECK(back.emulator == cs.emulator);
     CHECK(back.chip_count == cs.chip_count);
     CHECK(back.chan_alloc == cs.chan_alloc);
+    CHECK(back.arpeggio == cs.arpeggio);
     CHECK(back == cs);
 }
 
@@ -53,6 +55,24 @@ ADLPLUG_TEST(chip_settings_without_the_channel_allocation)
     CHECK(cs.emulator == 1u);
     CHECK(cs.chip_count == 2u);
     CHECK(cs.chan_alloc == -1);
+}
+
+// A project of ADLplug has no word of arpeggiation, and was played with it: the
+// library of its day knew no other way. One of an earlier build of ADLplug-Next,
+// which saved the way of taking a channel, was played without it, as a new
+// plugin is.
+ADLPLUG_TEST(chip_settings_without_arpeggiation)
+{
+    PropertySet of_adlplug;
+    of_adlplug.setValue("emulator", 1);
+    of_adlplug.setValue("chip_count", 2);
+    CHECK(Chip_Settings::from_properties(of_adlplug).arpeggio);
+
+    PropertySet earlier = of_adlplug;
+    earlier.setValue("chan_alloc", -1);
+    CHECK(!Chip_Settings::from_properties(earlier).arpeggio);
+
+    CHECK(!Chip_Settings{}.arpeggio);
 }
 
 // A number that is no mode is kept as the project wrote it. Holding it to the

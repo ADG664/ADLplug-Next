@@ -177,6 +177,7 @@ private:
     // and a way of taking a channel is this and the number the parameter gives it.
     static constexpr int chan_alloc_first_id = 1000;
     static constexpr int resampling_id = 2000;
+    static constexpr int arpeggio_id = 2001;
 
     struct Pending_Message {
         unsigned tag = 0;

@@ -78,6 +78,10 @@ public:
         { return adl_getChannelAllocMode(player_.get()); }
     void set_channel_alloc_mode(int mode)
         { adl_setChannelAllocMode(player_.get(), mode); }
+    [[nodiscard]] bool arpeggio() const
+        { return adl_getAutoArpeggio(player_.get()) != 0; }
+    void set_arpeggio(bool on)
+        { adl_setAutoArpeggio(player_.get(), on ? 1 : 0); }
     [[nodiscard]] unsigned num_4ops() const
         { return static_cast<unsigned>(std::max(0, adl_getNumFourOpsChnObtained(player_.get()))); }
     bool set_num_4ops(unsigned count);

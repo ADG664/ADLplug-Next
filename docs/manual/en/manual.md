@@ -256,12 +256,12 @@ An OPN2 has 6 channels, each of which plays one voice of 4 operators. The plugin
 
 ### Arpeggiation
 
-When every channel is busy and a new note has none to take, the plugin shares a channel between two or more voices, switching it from one to the other quickly. This arpeggiation gives an illusion of polyphony, but also an audible distortion, which can be unpleasant.
+When every channel is busy, a new note takes the channel of a note that is playing, and cuts it off. With *Arpeggiation* on, in the emulator menu, notes of the same instrument share a channel instead, which the plugin switches from one to the other quickly. This gives an illusion of polyphony, but also an audible distortion, which can be unpleasant. It is off in a new plugin. ADLplug and OPNplug always did it, so a project saved with one of them turns it on.
 
 - [A chord on the "Harpsichord" instrument, without arpeggiation](../resources/arpeggio-no.opus)
 - [The same chord, with arpeggiation](../resources/arpeggio-yes.opus)
 
-Arpeggiation means that there are not enough voices: add chips, or in ADLplug-Next voices of 4 operators.
+Either way, there are not enough voices: add chips, or in ADLplug-Next voices of 4 operators.
 
 ### How a channel is taken for a new note
 
@@ -276,7 +276,7 @@ Arpeggiation means that there are not enough voices: add chips, or in ADLplug-Ne
 
 An emulator core is a program that recreates a sound chip in software. For the same chip, the cores differ in how faithfully they sound and in how much of the CPU they take.
 
-The button next to *Core* shows the core in use, whose name its tooltip gives. A click on it opens the emulator menu: every core of the plugin, the default first, then *Channel allocation* and *Resampling...*. While the plugin changes its core, its number of chips, its *4 ops* or its *Channel allocation*, it is silent for a moment, and MIDI that comes from the host meanwhile is not played.
+The button next to *Core* shows the core in use, whose name its tooltip gives. A click on it opens the emulator menu: every core of the plugin, the default first, then *Channel allocation*, *Arpeggiation* and *Resampling...*. While the plugin changes its core, its number of chips, its *4 ops*, its *Channel allocation* or its *Arpeggiation*, it is silent for a moment, and MIDI that comes from the host meanwhile is not played.
 
 *Speed* below is how many times faster than real time a core played nine notes on one chip at 44.1 kHz, on an Intel Core i7-1360P: at 100×, one second of sound takes 0.01 seconds to make. ADLplug-Next runs two chips at first, and OPNplug-Next four. With *full panning*, a sound can sit anywhere between left and right; without it, only on the left, in the centre or on the right. The OPL2 is mono.
 
@@ -415,13 +415,13 @@ A project saves, for each instance of the plugin:
 
 - the banks and the programs, with every change made to them, and the title;
 - the program that each part has selected;
-- the core, the number of chips, *4 ops*, *Rate* and *Channel allocation*;
+- the core, the number of chips, *4 ops*, *Rate*, *Channel allocation* and *Arpeggiation*;
 - the global settings and the settings of the conversion (*Resampling...*);
 - the part that the editor shows, and *Volume*.
 
 The octave of the computer's keys, and what System Exclusive messages changed in the libraries (their mode, their master volume, the channels' controllers), are not saved.
 
-A bank file (`.wopl`, `.wopn`) holds the banks, their programs and names, and the global settings (in ADLplug-Next *Volume model*, *Deep tremolo*, *Deep vibrato* and *MT-32*; in OPNplug-Next the LFO and *Rate*). It does not hold the core, the number of chips, *4 ops* or *Channel allocation*.
+A bank file (`.wopl`, `.wopn`) holds the banks, their programs and names, and the global settings (in ADLplug-Next *Volume model*, *Deep tremolo*, *Deep vibrato* and *MT-32*; in OPNplug-Next the LFO and *Rate*). It does not hold the core, the number of chips, *4 ops*, *Channel allocation* or *Arpeggiation*.
 
 Each plugin also has a settings file, one for all its instances, with the last folder that a bank or an instrument was loaded from or saved into, and the layout of the computer's keys (with the key maps, which can be edited in the file):
 
@@ -437,7 +437,7 @@ A host sees these parameters of the plugin, and can automate the first two:
 
 - *Master volume* (*Volume*);
 - the *Level* of each operator of each part, as *[Part 1] Carrier 1 Level* and so on in ADLplug-Next (*Modulator 1*, *Carrier 1*, *Modulator 2* and *Carrier 2* are operators 1 to 4 of the editor), and as *[Part 1] Operator 1 Level* and so on in OPNplug-Next;
-- *Emulator*, *Chip count*, *4op channel count* (ADLplug-Next) or *Chip type* (*Rate*, OPNplug-Next), *Volume model*, *Deep tremolo*, *Deep vibrato* and *MT-32 defaults* (ADLplug-Next) or *LFO enable* and *LFO frequency* (OPNplug-Next), and *Channel allocation*.
+- *Emulator*, *Chip count*, *4op channel count* (ADLplug-Next) or *Chip type* (*Rate*, OPNplug-Next), *Volume model*, *Deep tremolo*, *Deep vibrato* and *MT-32 defaults* (ADLplug-Next) or *LFO enable* and *LFO frequency* (OPNplug-Next), *Channel allocation*, and *Arpeggiation*.
 
 Automating an operator's level changes the program that its part has selected, as changing it in the editor does.
 

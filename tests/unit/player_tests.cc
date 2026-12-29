@@ -15,8 +15,10 @@
 #include "resources.h"
 #include "utility/pak.h"
 #include "JuceHeader.h"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <thread>
 #include <vector>
@@ -134,6 +136,130 @@ ADLPLUG_TEST(channel_allocation_mode)
     CHECK(pl.channel_alloc_mode() == -1);
     pl.set_channel_alloc_mode(-2);
     CHECK(pl.channel_alloc_mode() == -1);
+}
+
+namespace {
+
+// A plain tone that holds for as long as its key is down. The operators that are
+// heard all make the same sine, so that they make one together.
+Instrument plain_tone(int multiple)
+{
+    Instrument ins;
+    ins.blank(false);
+    ins.delay_on_ms = 40000;
+    ins.delay_off_ms = 10;
+#if defined(ADLPLUG_OPL3)
+    ins.con12(true);
+    for (unsigned op = 0; op < 4; ++op) {
+        ins.attack(op, 0);  // the knobs of the OPL3 turn the way of the sound
+        ins.decay(op, 15);
+        ins.sustain(op, 15);
+        ins.release(op, 0);
+        ins.level(op, 63);
+        ins.fmul(op, multiple);
+        ins.sus(op, true);
+    }
+#elif defined(ADLPLUG_OPN2)
+    ins.algorithm(7);
+    for (unsigned op = 0; op < 4; ++op) {
+        ins.attack(op, 31);
+        ins.release(op, 15);
+        ins.level(op, 100);
+        ins.fmul(op, multiple);
+    }
+#endif
+    return ins;
+}
+
+// Two notes of one instrument, two octaves apart, on a chip that has every other
+// channel taken by notes of another instrument at no volume.
+void two_notes_on_a_full_chip(Player &pl, bool arpeggio)
+{
+    pl.init(44100);
+    CHECK(pl.set_num_chips(1));
+    pl.set_arpeggio(arpeggio);
+    CHECK(pl.arpeggio() == arpeggio);
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_set_instrument(bank, 0, plain_tone(1));
+    pl.ensure_set_instrument(bank, 1, plain_tone(2));
+
+    const auto play = [&pl](std::uint8_t status, unsigned data, std::uint8_t value) {
+        const std::uint8_t message[3] {status, static_cast<std::uint8_t>(data), value};
+        pl.play_midi(message, (status >> 4) == 0xc ? 2 : 3);
+    };
+#if defined(ADLPLUG_OPL3)
+    constexpr unsigned channels = 18;
+#elif defined(ADLPLUG_OPN2)
+    constexpr unsigned channels = 6;
+#endif
+    play(0xc1, 1, 0);
+    play(0xb1, 7, 0);
+    for (unsigned i = 0; i + 1 < channels; ++i)
+        play(0x91, 40 + i, 127);
+    play(0x90, 60, 127);
+    play(0x90, 84, 127);
+}
+
+// What is heard of the two in two seconds, by the time between one point where
+// the sound rises through nought and the next: how often it is that of the lower
+// note and how often that of the higher, and how often one follows the other.
+struct Heard {
+    unsigned lower = 0, higher = 0, turns = 0;
+};
+Heard listen(Player &pl, unsigned frames_at_once)
+{
+    const unsigned frames = 88200;
+    std::vector<double> left(frames), right(frames);
+    for (unsigned at = 0; at < frames; at += frames_at_once)
+        pl.generate(&left[at], &right[at], std::min(frames_at_once, frames - at), 1);
+
+    Heard heard;
+    int last = 0;
+    unsigned risen = 0;
+    // From a tenth of a second on, when a note that was cut off is gone.
+    for (unsigned i = 4410; i < frames; ++i) {
+        if (!(left[i - 1] < 0 && left[i] >= 0))
+            continue;
+        const unsigned between = i - risen;
+        risen = i;
+        // 168 samples for the lower note and 42 for the higher; what is in
+        // between is where one gives way to the other.
+        const int now = between > 150 && between < 190 ? 1 : between > 30 && between < 60 ? 2 : 0;
+        if (now == 0)
+            continue;
+        ++(now == 1 ? heard.lower : heard.higher);
+        heard.turns += last != 0 && last != now ? 1u : 0u;
+        last = now;
+    }
+    return heard;
+}
+
+}  // namespace
+
+// When no channel of the chip is free, a new note takes that of another and cuts
+// it off, and with arpeggiation the two share it where they are of the same
+// instrument, turn by turn.
+ADLPLUG_TEST(arpeggiation_shares_a_channel)
+{
+    Player cutting;
+    two_notes_on_a_full_chip(cutting, false);
+    const Heard one = listen(cutting, 256);
+    CHECK(one.lower == 0 && one.higher > 1000 && one.turns == 0);
+
+    // A turn is three steps of 256 samples at 48000 Hz, 62.5 a second, however
+    // many samples are asked for at a time: a host's buffers are not to change
+    // what a project sounds like.
+    for (const unsigned frames_at_once : {32u, 64u, 256u, 512u}) {
+        Player sharing;
+        two_notes_on_a_full_chip(sharing, true);
+        const Heard both = listen(sharing, frames_at_once);
+        CHECK(both.lower > 100 && both.higher > 400);
+        CHECK(both.turns >= 115 && both.turns <= 122);
+        if (both.turns < 115 || both.turns > 122)
+            std::fprintf(stderr, "%u samples at a time: %u turns, %u and %u\n", frames_at_once, both.turns,
+                         both.lower, both.higher);
+    }
 }
 
 // The master volume of a System Exclusive message is heard.

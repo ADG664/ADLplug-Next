@@ -239,8 +239,11 @@ foreach(core IN LISTS ADLplug_CORES)
   string(REPLACE "|" ";" core_fields "${core}")
   list(GET core_fields 0 core_index)
   math(EXPR core_byte "${core_index} + 1")
-  # The emulator, middle C at velocity 100 on the first channel, 544 frames.
-  string(ASCII ${core_byte} 96 60 100 80 seed)
+  # The header: the emulator, one chip, soft panning alone, and the first volume
+  # model and four-operator count or chip type, each as the least that is not
+  # nought, which a string of CMake cannot hold. Then middle C at velocity 100 on
+  # the first channel, and 544 frames.
+  string(ASCII ${core_byte} 1 4 1 1 96 60 100 80 seed)
   file(WRITE "${ADLplug_FUZZ_PLAY_SEEDS}/core-${core_index}" "${seed}")
 endforeach()
 
@@ -248,7 +251,7 @@ adlplug_fuzz_target(midi_synth
   OWN_SOURCES "${PROJECT_SOURCE_DIR}/sources/${ADLplug_FUZZ_CHIP}/adl/player.cc"
   LIBRARIES ${ADLplug_FUZZ_PLAY_LIBRARY}
   DEFINITIONS "ADLPLUG_FUZZ_BANK=\"${ADLplug_FUZZ_PLAY_BANK}\""
-  SEEDS "${ADLplug_FUZZ_PLAY_SEEDS}"
+  SEEDS "${ADLplug_FUZZ_PLAY_SEEDS}" "${CMAKE_CURRENT_SOURCE_DIR}/seeds/${ADLplug_FUZZ_CHIP}/midi_synth"
   DICTIONARY "${CMAKE_CURRENT_SOURCE_DIR}/dict/midi.dict")
 
 if(ADLplug_BUILD_FUZZERS)

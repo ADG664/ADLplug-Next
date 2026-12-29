@@ -905,6 +905,9 @@ public:
     // The rate the chip runs at, which the settings of the chip choose.
     unsigned chip_rate() const { return chip_sample_rate(processor_.parameter_block().chip_settings()); }
 
+    // Whether a project saved now would have arpeggiation on.
+    bool arpeggio() const { return processor_.parameter_block().chip_settings().arpeggio; }
+
     // What the editor shows, all of which is in one component.
     Main_Component &shown()
     {
@@ -959,8 +962,8 @@ void press(Button &button)
     NEED(dynamic_cast<Button::Listener *>(button.getParentComponent())).buttonClicked(&button);
 }
 
-// Chooses from the menu that is open, by the names that a screen reader is told.
-void choose(const String &text)
+// An entry of the menu that is open, by the name that a screen reader is told.
+AccessibilityHandler &entry(const String &text)
 {
     const Component &menu = NEED(Component::getCurrentlyModalComponent());
     AccessibilityHandler *found = nullptr;
@@ -971,7 +974,13 @@ void choose(const String &text)
     }
     if (found == nullptr)
         std::fprintf(stderr, "no entry of the menu reads \"%s\"\n", text.toRawUTF8());
-    CHECK(NEED(found).getActions().invoke(AccessibilityActionType::press));
+    return NEED(found);
+}
+
+// Chooses from the menu that is open.
+void choose(const String &text)
+{
+    CHECK(entry(text).getActions().invoke(AccessibilityActionType::press));
 }
 
 // What an open dialog of the editor holds, where that is of a kind.
@@ -1089,6 +1098,33 @@ ADLPLUG_TEST(adds_a_program)
             }
             return false;
         }));
+    });
+}
+
+// Arpeggiation is turned on and off in the menu of the chip. The tick beside it
+// is what the processor says that its player does.
+ADLPLUG_TEST(turns_arpeggiation_on_and_off)
+{
+    const Gui gui;
+    Open_Plugin plugin;
+
+    beside_the_message_loop([&] {
+        const auto open_the_menu = [&plugin] { press(beside<ImageButton>(label(plugin.shown(), "Core"))); };
+        const auto ticked = [&open_the_menu] {
+            open_the_menu();
+            const bool is = entry("Arpeggiation").getCurrentState().isChecked();
+            PopupMenu::dismissAllActiveMenus();
+            return is;
+        };
+        CHECK(!ui(ticked) && !ui([&] { return plugin.arpeggio(); }));
+        for (const bool on : {true, false}) {
+            ui([&] {
+                open_the_menu();
+                choose("Arpeggiation");
+            });
+            CHECK(plugin.comes_true([&] { return ticked() == on; }));
+            CHECK(ui([&] { return plugin.arpeggio(); }) == on);
+        }
     });
 }
 

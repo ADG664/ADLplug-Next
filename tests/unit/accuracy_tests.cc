@@ -373,6 +373,7 @@ bool set_up(Player &pl, unsigned rate, const Chip_Settings &settings)
     CHECK(pl.emulator() == settings.emulator);
     pl.set_num_chips(settings.chip_count);
     pl.set_channel_alloc_mode(settings.chan_alloc);
+    pl.set_arpeggio(settings.arpeggio);
 #if defined(ADLPLUG_OPL3)
     pl.set_num_4ops(settings.fourop_count);
 #elif defined(ADLPLUG_OPN2)

@@ -144,6 +144,7 @@ PropertySet Chip_Settings::to_properties() const
     set.setValue("chip_count", static_cast<int>(chip_count));
     set.setValue("4op_count", static_cast<int>(fourop_count));
     set.setValue("chan_alloc", chan_alloc);
+    set.setValue("arpeggio", arpeggio);
     return set;
 }
 
@@ -158,5 +159,10 @@ Chip_Settings Chip_Settings::from_properties(const PropertySet &set)
     // held to the ones there are where the player is given it
     // (playable_chip_settings).
     cs.chan_alloc = set.getIntValue("chan_alloc", -1);
+    // Without this, a project is from before arpeggiation was a setting. The
+    // library that ADLplug came with always arpeggiated, and the one of the
+    // builds of ADLplug-Next that had no such setting never did; those save the
+    // way of taking a channel, which ADLplug does not know.
+    cs.arpeggio = set.getBoolValue("arpeggio", !set.containsKey("chan_alloc"));
     return cs;
 }

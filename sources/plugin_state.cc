@@ -35,6 +35,7 @@ Chip_Settings get_player_chip_settings(const Player &pl)
     cs.emulator = pl.emulator();
     cs.chip_count = pl.num_chips();
     cs.chan_alloc = pl.channel_alloc_mode();
+    cs.arpeggio = pl.arpeggio();
 #if defined(ADLPLUG_OPL3)
     cs.fourop_count = pl.num_4ops();
 #elif defined(ADLPLUG_OPN2)
@@ -90,6 +91,7 @@ void set_player_chip_settings(Player &pl, const Chip_Settings &cs)
     pl.set_emulator(playable.emulator);
     pl.set_num_chips(playable.chip_count);
     pl.set_channel_alloc_mode(playable.chan_alloc);
+    pl.set_arpeggio(playable.arpeggio);
 #if defined(ADLPLUG_OPL3)
     pl.set_num_4ops(playable.fourop_count);
 #elif defined(ADLPLUG_OPN2)

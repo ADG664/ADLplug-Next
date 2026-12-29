@@ -58,6 +58,9 @@ struct Chip_Settings {
     // choice it makes for itself, out of the volume model and the kind of music,
     // and the modes above it are the ways of making that choice (OPNMIDI_ChanAlloc_*).
     int chan_alloc = -1;
+    // Whether notes of the same instrument share a channel, taking turns on it,
+    // when none is free for a new one, where otherwise the new note cuts one off.
+    bool arpeggio = false;
 
     bool operator==(const Chip_Settings &) const = default;
 
