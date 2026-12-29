@@ -417,14 +417,15 @@ endif()
 # and a leak fails the test like any other finding. It is asked for on Linux,
 # where it is at home. Nowhere else needs telling: it is off by default where it
 # does not run, and asking for it there only makes ASan stop with "detect_leaks
-# is not supported on this platform". The programs the build itself runs do
-# have to be told (CMakePresets.json), since on Linux they would otherwise be
-# checked as well, and their leaks say nothing about the plugins. LeakSanitizer
-# reports only memory that nothing points to any more, so objects that live
-# until the end, JUCE's among them, never show up. It also says nothing when it
-# finds nothing, which cannot be told from a check that never ran: the test
-# sanitizer.leak_detection leaks on purpose and passes only when that leak is
-# reported, so that the silence of the other tests means something.
+# is not supported on this platform". On Linux it is on by default, so the
+# programs that the build itself runs are checked as well: bankgen, and the
+# helpers of JUCE that load the plugin to write the manifests of its bundles. A
+# leak in one of them fails the build. LeakSanitizer reports only memory that
+# nothing points to any more, so objects that live until the end, JUCE's among
+# them, never show up. It also says nothing when it finds nothing, which cannot
+# be told from a check that never ran: the test sanitizer.leak_detection leaks
+# on purpose and passes only when that leak is reported, so that the silence of
+# the other tests means something.
 #
 # Races: ThreadSanitizer reports one and carries on by default, and tells the
 # caller only in the exit status when the program ends. The tests have it stop
