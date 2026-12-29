@@ -1,6 +1,7 @@
+SPDX-FileCopyrightText: 2010-2014 Joel Yliluoma <bisqwit@iki.fi>
 SPDX-FileCopyrightText: 2017-2026 Vitaly Novichkov <admin@wohlnet.ru>
 SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
-SPDX-License-Identifier: LGPL-2.1-or-later
+SPDX-License-Identifier: GPL-3.0-or-later
 
 A note of a blank instrument records what a note that sounds records
 
