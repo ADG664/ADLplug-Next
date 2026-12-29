@@ -115,11 +115,14 @@ extract() {  # archive directory tar static-library-suffix
   rm -f "$1"
 }
 
-# Downloads pluginval into <directory>/pluginval.
+# Downloads pluginval into <directory>/pluginval. CMake's tar reads zip archives,
+# and every runner has CMake: the bash of GitHub's Windows runners has no unzip
+# any more, as of their image 20261213.340.1.
 setup_pluginval() {  # system sha256 directory
   local archive=$3/pluginval.zip
   download "https://github.com/Tracktion/pluginval/releases/download/$pluginval_version/pluginval_$1.zip" "$archive" "$2"
-  unzip -q -o "$archive" -d "$3/pluginval"
+  mkdir -p "$3/pluginval"
+  (cd "$3/pluginval" && cmake -E tar xf ../pluginval.zip)
   rm -f "$archive"
 }
 
