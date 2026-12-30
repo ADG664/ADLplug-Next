@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+android_sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+if [[ -z "$android_sdk" ]]; then
+  echo "error: set ANDROID_HOME or ANDROID_SDK_ROOT to an Android SDK" >&2
+  exit 1
+fi
+sdkmanager=$(command -v sdkmanager || true)
+if [[ -z "$sdkmanager" ]]; then
+  sdkmanager=$(find "$android_sdk/cmdline-tools" -type f -name sdkmanager -print -quit)
+fi
+if [[ -z "$sdkmanager" ]]; then
+  echo "error: sdkmanager was not found in the Android SDK or on PATH" >&2
+  exit 1
+fi
+for tool in cmake ninja clang clang++ java python3; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "error: required build tool '$tool' is not on PATH" >&2
+    exit 1
+  fi
+done
+
+export ANDROID_HOME="$android_sdk"
+export ANDROID_SDK_ROOT="$android_sdk"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+
+git submodule update --init --depth 1 --jobs 4
+set +o pipefail
+yes | "$sdkmanager" --licenses >/dev/null
+set -o pipefail
+"$sdkmanager" \
+  "platform-tools" \
+  "platforms;android-35" \
+  "build-tools;35.0.0" \
+  "ndk;28.1.13356709" \
+  "cmake;3.22.1"
+
+for chip in adl opn; do
+  preset="${chip}-debug"
+  cmake --preset "$preset" \
+    -DADLplug_VST3=OFF \
+    -DADLplug_LV2=OFF \
+    -DADLplug_Standalone=ON \
+    -DADLplug_BUILD_TOOLS=OFF \
+    -DADLplug_BUILD_TESTS=OFF \
+    -DADLplug_PGO=OFF
+  cmake --build "build/$preset" --target ADLplug_banks --parallel
+done
+
+projucer_build=build/android-projucer
+cmake -S thirdparty/JUCE -B "$projucer_build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_CXX_COMPILER=clang++ \
+  -DJUCE_BUILD_EXTRAS=ON \
+  -DJUCE_BUILD_EXAMPLES=OFF
+cmake --build "$projucer_build" --target Projucer --parallel
+projucer=$(find "$projucer_build" -type f -name Projucer -perm -111 -print -quit)
+if [[ -z "$projucer" ]]; then
+  echo "error: the Projucer executable was not produced" >&2
+  exit 1
+fi
+
+for chip in OPL3 OPN2; do
+  if [[ "$chip" == OPL3 ]]; then
+    preset=adl-debug
+    output=ADLplug-Next
+  else
+    preset=opn-debug
+    output=OPNplug-Next
+  fi
+  generator=(
+    python3 ci/android-project.py
+    --chip "$chip"
+    --projucer "$projucer"
+    --version-file "build/$preset/version.txt"
+    --banks-dir "$root/build/$preset/banks"
+    --output-dir "$root/build/android-project/$output"
+  )
+  if [[ -z "${DISPLAY:-}" ]] && command -v xvfb-run >/dev/null 2>&1; then
+    xvfb-run -a "${generator[@]}"
+  else
+    "${generator[@]}"
+  fi
+  (
+    cd "build/android-project/$output/Builds/Android"
+    bash ./gradlew --no-daemon assembleDebug
+  )
+
+  apk=$(find "build/android-project/$output/Builds/Android/app/build/outputs/apk/debug" \
+    -type f -name '*.apk' -print -quit)
+  if [[ -z "$apk" ]]; then
+    echo "error: Gradle did not produce the $output APK" >&2
+    exit 1
+  fi
+  mkdir -p build/android-apk
+  cp "$apk" "build/android-apk/$output.apk"
+  unzip -t "build/android-apk/$output.apk" >/dev/null
+  echo "Built installable build/android-apk/$output.apk"
+done
