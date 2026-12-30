@@ -425,11 +425,11 @@ A bank file (`.wopl`, `.wopn`) holds the banks, their programs and names, and th
 
 Each plugin also has a settings file, one for all its instances, with the last folder that a bank or an instrument was loaded from or saved into, and the layout of the computer's keys (with the key maps, which can be edited in the file):
 
-- Windows: `%APPDATA%\yumakakei\ADLplug-Next.ini`
-- macOS: `~/Library/Application Support/yumakakei/ADLplug-Next.ini`
-- Linux: `~/.config/yumakakei/ADLplug-Next.ini` (under `$XDG_CONFIG_HOME` if it is set)
+- Windows: `%APPDATA%\yumakakei\ADLplug-Next.conf`
+- macOS: `~/Library/Application Support/yumakakei/ADLplug-Next.conf`
+- Linux: `~/.config/yumakakei/ADLplug-Next.conf` (under `$XDG_CONFIG_HOME` if it is set)
 
-OPNplug-Next's is `OPNplug-Next.ini` in the same place. When there is none yet, the plugin reads the settings of ADLplug or OPNplug, and saves its own. On Linux, `/etc/ADLplug-Next/ADLplug-Next.ini` can hold defaults for every user. How projects made with ADLplug and OPNplug open is in [Coming from ADLplug](https://github.com/yumakakei/ADLplug-Next#coming-from-adlplug) in the README.
+OPNplug-Next's is `OPNplug-Next.conf` in the same place. It is a text file; Windows has no program of its own for `.conf`, so open it there with Notepad or another text editor. When there is none yet, the plugin reads the settings of ADLplug or OPNplug, and saves its own. On Linux, `/etc/ADLplug-Next/ADLplug-Next.conf` can hold defaults for every user. How projects made with ADLplug and OPNplug open is in [Coming from ADLplug](https://github.com/yumakakei/ADLplug-Next#coming-from-adlplug) in the README.
 
 ## Parameters for the host
 

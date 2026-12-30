@@ -99,17 +99,25 @@ File upstream_user_file_path()
     return data_dir.getChildFile(ADLPLUG_UPSTREAM_MANUFACTURER "/" ADLPLUG_UPSTREAM_NAME ".ini");
 }
 
-// The directory where each system keeps the data of a user's applications:
-// %APPDATA% on Windows, ~/.config or $XDG_CONFIG_HOME on Linux, as JUCE's user
-// application data directory is, and on macOS ~/Library/Application Support
-// rather than ~/Library, which is JUCE's.
+// The directory where each system keeps the settings of a user's programs. On
+// Windows it is %APPDATA%, which is JUCE's user application data directory. On
+// macOS that of JUCE is ~/Library, and the files of a program belong in
+// Application Support there. On Linux it is what the environment variable
+// XDG_CONFIG_HOME says, or else ~/.config, by the XDG Base Directory
+// Specification, which has a path that is not absolute ignored; JUCE does not
+// look for that variable in the environment.
 File user_data_directory()
 {
+#if defined(JUCE_LINUX) || defined(JUCE_BSD)
+    const String config_home = SystemStats::getEnvironmentVariable("XDG_CONFIG_HOME", {});
+    return File(config_home.startsWithChar('/') ? config_home : String("~/.config"));
+#else
     const File data_dir = File::getSpecialLocation(File::userApplicationDataDirectory);
 #if defined(JUCE_MAC)
     return data_dir.getChildFile("Application Support");
 #else
     return data_dir;
+#endif
 #endif
 }
 
@@ -123,10 +131,13 @@ Configuration::Configuration()
 Configuration::~Configuration()
     = default;
 
+// The settings are in the form of an INI file, and in a file named .conf, as
+// Linux names a program's settings, on every system. The files of upstream,
+// above, are named .ini.
 File Configuration::system_file_path()
 {
 #if defined(JUCE_LINUX)
-    return File("/etc/" JucePlugin_Name "/" JucePlugin_Name ".ini");
+    return File("/etc/" JucePlugin_Name "/" JucePlugin_Name ".conf");
 #else
     return {};
 #endif
@@ -137,7 +148,7 @@ File Configuration::system_file_path()
 // CMakeLists.txt), shared with any other program of the same maker.
 File Configuration::user_file_path()
 {
-    return user_data_directory().getChildFile(ADLPLUG_VENDOR_ID "/" JucePlugin_Name ".ini");
+    return user_data_directory().getChildFile(ADLPLUG_VENDOR_ID "/" JucePlugin_Name ".conf");
 }
 
 void Configuration::load_default()
@@ -168,7 +179,7 @@ void Configuration::load_default()
             // the file of upstream stays as it is
             ini_ = std::move(ini_default);
             if (own) {
-                user.moveFileTo(user.withFileExtension("ini.bak" + String(version)));
+                user.moveFileTo(user.withFileExtension("conf.bak" + String(version)));
                 save_default();
             }
         }

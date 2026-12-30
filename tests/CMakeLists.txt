@@ -16,6 +16,18 @@
 #  - render.*: tools/render loading this build's VST3 plugin, playing the fixed
 #    sequence and checking what comes out (these need ADLplug_BUILD_TOOLS).
 
+# The editor saves the settings when it opens (sources/configuration.h). On
+# Linux the tests have a directory for them in the build, and leave the settings
+# of the person who runs them alone; the other systems have no way to say so.
+function(adlplug_test_settings)
+  get_property(tests DIRECTORY PROPERTY TESTS)
+  set_property(TEST ${tests} APPEND PROPERTY ENVIRONMENT
+    "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/config")
+endfunction()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  cmake_language(DEFER CALL adlplug_test_settings)
+endif()
+
 # --------------------------------------------------------------------------
 # Unit tests
 
@@ -224,8 +236,13 @@ add_test(NAME bankgen.greyzone
 # were compiled with are private to that library, so they are taken from it here,
 # as JUCE takes them for the formats (_juce_link_plugin_wrapper()): linking the
 # modules themselves would compile them into the program again.
+#
+# On Linux the settings file that the editor keeps is tested here as well.
 
 set(ADLplug_EDITOR_TEST_SOURCES "editor/dialog_tests.cc")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  list(APPEND ADLplug_EDITOR_TEST_SOURCES "editor/configuration_tests.cc")
+endif()
 add_executable(ADLplug_editor_tests "unit/main.cc" ${ADLplug_EDITOR_TEST_SOURCES})
 adlplug_set_language_standard(ADLplug_editor_tests)
 target_include_directories(ADLplug_editor_tests SYSTEM PRIVATE
