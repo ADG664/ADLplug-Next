@@ -205,8 +205,8 @@ assemble() {  # artifacts assets notes
 - `*-windows-x86_64-setup.exe`: the installer for Windows 11 or later, of VST3, LV2, AAX and standalone; it installs the builds for AVX-512 or for AVX2 as the processor has, and the Visual C++ Redistributable.
 - `*-windows-x86_64-avx2.zip`: VST3, LV2, AAX and standalone, for Windows 11 or later.
 - `*-linux-x86_64-avx2.tar.xz`: VST3, LV2 and standalone, for Linux.
-- `*-macos-arm64.pkg`: the installer for macOS 26 or later on Apple Silicon (M1 and later), of VST3, AU, LV2, AAX and standalone, for every user of the Mac.
-- `*-macos-arm64.zip`: VST3, AU, LV2, AAX and standalone, for macOS 26 or later on Apple Silicon (M1 and later).
+- `*-macos-arm64.pkg`: the installer for macOS 27 or later on Apple Silicon (M1 and later), of VST3, AU, LV2, AAX and standalone, for every user of the Mac.
+- `*-macos-arm64.zip`: VST3, AU, LV2, AAX and standalone, for macOS 27 or later on Apple Silicon (M1 and later).
 - `adlplug-next_*_amd64v3.deb`, `opnplug-next_*_amd64v3.deb`: packages for Ubuntu 26.04 or later.
 - `adlplug-next-*.x86_64_v3.rpm`, `opnplug-next-*.x86_64_v3.rpm`: packages for RHEL and AlmaLinux 10 or later and openSUSE.
 - `*-windows-x86_64-avx512.zip`, `*-linux-x86_64-avx512.tar.xz`, `*_amd64v4.deb`, `*.x86_64_v4.rpm`: the same, for processors with AVX-512.

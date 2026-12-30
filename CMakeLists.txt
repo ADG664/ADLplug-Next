@@ -13,10 +13,10 @@
 cmake_minimum_required(VERSION 3.29)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-# macOS builds are for Apple Silicon and macOS 26 or later. Both have to be set
+# macOS builds are for Apple Silicon and macOS 27 or later. Both have to be set
 # before project(). Without a deployment target, the plugins would require the
 # macOS version of whichever SDK built them.
-set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0" CACHE STRING "Minimum macOS version")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "27.0" CACHE STRING "Minimum macOS version")
 set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Architectures to build for on macOS")
 
 # The version comes from the git history (cmake/Version.cmake).

@@ -15,7 +15,7 @@ the banks (ci/installer-macos.sh, which writes the version in place of
 @VERSION@). Each plugin and format is a choice, under its plugin; the licenses
 and the terms are always installed. Everything goes where it goes for every user
 of the Mac, so that the installation needs an administrator, and the package
-runs on Apple silicon with macOS 26 or later, as the builds do. Titles and
+runs on Apple silicon with macOS 27 or later, as the builds do. Titles and
 descriptions are written in English, and serve as the keys of
 Localizable.strings in resources/en.lproj and resources/ja.lproj, which give
 them in English and in Japanese. English needs a table of its own: without one,
@@ -27,7 +27,7 @@ Installer showed the Japanese on a runner of CI.
     <options customize="allow" require-scripts="false" hostArchitectures="arm64"/>
     <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
     <allowed-os-versions>
-        <os-version min="26.0"/>
+        <os-version min="27.0"/>
     </allowed-os-versions>
     <choices-outline>
         <line choice="adl">

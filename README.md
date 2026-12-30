@@ -53,7 +53,7 @@ Each installer and archive (zip, tar.xz) of the [Nightly](https://github.com/yum
   - `.vst3`: `C:\Program Files\Common Files\VST3`
   - `.lv2`: `C:\Program Files\Common Files\LV2` or `%APPDATA%\LV2`
   - `.aaxplugin`: `C:\Program Files\Common Files\Avid\Audio\Plug-Ins`
-- macOS 26 or later (Apple Silicon): open the installer, `*-macos-arm64.pkg`. The files are not notarized (checked for malware by Apple), so macOS refuses to open it at first: then choose Open Anyway in System Settings, under Privacy & Security. It installs the plugins into `/Library/Audio/Plug-Ins` and `/Library/Application Support/Avid/Audio/Plug-Ins`, and the standalone programs into `/Applications`, for every user of the Mac, and deletes the copies of them put in place by hand; its Customize button chooses what to install. Or extract the zip archive, whose files macOS may stop from loading for the same reason: in Terminal, run `xattr -dr com.apple.quarantine <extracted folder>` to remove the quarantine attribute that the download put on them (the mark of a file from the internet), and copy the plugins to:
+- macOS 27 or later (Apple Silicon): open the installer, `*-macos-arm64.pkg`. The files are not notarized (checked for malware by Apple), so macOS refuses to open it at first: then choose Open Anyway in System Settings, under Privacy & Security. It installs the plugins into `/Library/Audio/Plug-Ins` and `/Library/Application Support/Avid/Audio/Plug-Ins`, and the standalone programs into `/Applications`, for every user of the Mac, and deletes the copies of them put in place by hand; its Customize button chooses what to install. Or extract the zip archive, whose files macOS may stop from loading for the same reason: in Terminal, run `xattr -dr com.apple.quarantine <extracted folder>` to remove the quarantine attribute that the download put on them (the mark of a file from the internet), and copy the plugins to:
   - `.vst3`: `~/Library/Audio/Plug-Ins/VST3`
   - `.component` (AU): `~/Library/Audio/Plug-Ins/Components`
   - `.lv2`: `~/Library/Audio/Plug-Ins/LV2`
@@ -148,7 +148,7 @@ The settings are saved with the project. They are not automatable parameters: ev
 
 This section is about building the plugins from their source code. To use the plugins that are distributed, see [Installing](#installing).
 
-ADLplug-Next supports Windows 11 or later (x86-64 with AVX2), Ubuntu 26.04 or later (x86-64 with AVX2) and macOS 26 or later (Apple Silicon, M1 and later). On Linux the user interface runs on X11, which means XWayland in a Wayland session: JUCE (the framework the plugins are made with) has no Wayland backend.
+ADLplug-Next supports Windows 11 or later (x86-64 with AVX2), Ubuntu 26.04 or later (x86-64 with AVX2) and macOS 27 or later (Apple Silicon, M1 and later). On Linux the user interface runs on X11, which means XWayland in a Wayland session: JUCE (the framework the plugins are made with) has no Wayland backend.
 
 Install the required dependencies (the software the build needs):
 - CMake 3.29 or newer, and Ninja
@@ -312,7 +312,7 @@ The first release of ADLplug-Next, after the development builds numbered 1.99.N 
 
 - ADLplug-Next and OPNplug-Next are plugins of their own, with other names, maker and identifiers than ADLplug and OPNplug, so both can be installed. Their VST3 plugins open the projects saved with the VST2 and VST3 plugins of ADLplug and OPNplug, in a host that supports this, and they take over the settings of ADLplug or OPNplug when they have none of their own (see [Coming from ADLplug](#coming-from-adlplug)).
 - The formats are VST3, LV2, AU (macOS), AAX (with no PACE signature, so only Pro Tools Developer loads it) and standalone, with ASIO on Windows. VST2, the JACK standalone with its support of the Non Session Manager, and the 32-bit builds are gone.
-- The systems are Windows 11 or later, macOS 26 or later on Apple Silicon, and Linux, with packages for Ubuntu 26.04 or later and for RHEL, AlmaLinux 10 or later and openSUSE. The x86-64 builds need a CPU with AVX2, and builds for CPUs with AVX-512 are made as well.
+- The systems are Windows 11 or later, macOS 27 or later on Apple Silicon, and Linux, with packages for Ubuntu 26.04 or later and for RHEL, AlmaLinux 10 or later and openSUSE. The x86-64 builds need a CPU with AVX2, and builds for CPUs with AVX-512 are made as well.
 - Every emulator core of libADLMIDI and libOPNMIDI is built, the low-level ones that recreate a chip's circuits from die shots among them, and so is ADLplug-Next OPL3, a core of ADLplug-Next's own whose output is that of YMF262-LLE, sample for sample, fast enough for real time (see [FM core characteristics](#fm-core-characteristics)). A build can leave out any core but the default ones, and a project saved with a core that a build leaves out plays on that build's default core for the same chip.
 - The chip's own samples are converted to the host's rate by a filter of the plugin's own, set under *Resampling...* in the emulator menu and saved with the project (see [The chip's rate and the host's](#the-chips-rate-and-the-hosts)), and the sound goes from the chips to the host in double precision, and in the standalone up to the audio device.
 - OPNplug-Next starts with 4 chips, which play 24 notes at once, the least that General MIDI asks for; OPNplug started with 2. A project keeps the number it was saved with.

@@ -53,7 +53,7 @@ ADLplug-Next: Yuma Kakei（GitHub アカウント: [yumakakei](https://github.co
   - `.vst3`: `C:\Program Files\Common Files\VST3`
   - `.lv2`: `C:\Program Files\Common Files\LV2` または `%APPDATA%\LV2`
   - `.aaxplugin`: `C:\Program Files\Common Files\Avid\Audio\Plug-Ins`
-- macOS 26 以降（Apple Silicon）では，インストーラー（`*-macos-arm64.pkg`）を開いてください．配布しているファイルは Apple の公証（notarization，Apple によるマルウェアの確認）を受けていないため，最初は macOS に開くのを止められます．そのときは，「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選んでください．プラグインは `/Library/Audio/Plug-Ins` と `/Library/Application Support/Avid/Audio/Plug-Ins` に，スタンドアロンのプログラムは `/Applications` に，この Mac のすべてのユーザーが使えるように入り，手で置かれたコピーは削除されます．入れるものは「カスタマイズ」ボタンで選べます．zip アーカイブを使う場合は，展開したファイルも同じ理由で macOS に読み込みを止められることがあるので，ターミナルで `xattr -dr com.apple.quarantine <展開したフォルダ>` を実行して，ダウンロードしたときに付いた検疫の属性（インターネットから入手したことを示す印）を取り除き，プラグインを次の場所にコピーしてください．
+- macOS 27 以降（Apple Silicon）では，インストーラー（`*-macos-arm64.pkg`）を開いてください．配布しているファイルは Apple の公証（notarization，Apple によるマルウェアの確認）を受けていないため，最初は macOS に開くのを止められます．そのときは，「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選んでください．プラグインは `/Library/Audio/Plug-Ins` と `/Library/Application Support/Avid/Audio/Plug-Ins` に，スタンドアロンのプログラムは `/Applications` に，この Mac のすべてのユーザーが使えるように入り，手で置かれたコピーは削除されます．入れるものは「カスタマイズ」ボタンで選べます．zip アーカイブを使う場合は，展開したファイルも同じ理由で macOS に読み込みを止められることがあるので，ターミナルで `xattr -dr com.apple.quarantine <展開したフォルダ>` を実行して，ダウンロードしたときに付いた検疫の属性（インターネットから入手したことを示す印）を取り除き，プラグインを次の場所にコピーしてください．
   - `.vst3`: `~/Library/Audio/Plug-Ins/VST3`
   - `.component`（AU）: `~/Library/Audio/Plug-Ins/Components`
   - `.lv2`: `~/Library/Audio/Plug-Ins/LV2`
@@ -148,7 +148,7 @@ x86-64 向けのビルドでは，ADLplug-Next OPL3 は処理の大部分を，�
 
 ここからは，ソースコードからプラグインをビルドする方法を説明します．配布されているプラグインを使うだけであれば，[インストール方法](#インストール方法) を参照してください．
 
-ADLplug-Next は，Windows 11 以降（AVX2 に対応した x86-64），Ubuntu 26.04 以降（AVX2 に対応した x86-64），macOS 26 以降（Apple Silicon，M1 以降）に対応しています．Linux では，JUCE（プラグインの開発に使っているフレームワーク）に Wayland 用のバックエンドがないため，X11 上で動作します（Wayland のセッションでは Xwayland を使います）．
+ADLplug-Next は，Windows 11 以降（AVX2 に対応した x86-64），Ubuntu 26.04 以降（AVX2 に対応した x86-64），macOS 27 以降（Apple Silicon，M1 以降）に対応しています．Linux では，JUCE（プラグインの開発に使っているフレームワーク）に Wayland 用のバックエンドがないため，X11 上で動作します（Wayland のセッションでは Xwayland を使います）．
 
 次の依存関係（ビルドに必要なソフトウェア）をインストールしてください．
 - CMake 3.29 以降と Ninja
@@ -312,7 +312,7 @@ ADLplug-Next の最初の正式リリースです．1.99.N と 2.1.N という�
 
 - ADLplug-Next と OPNplug-Next は，ADLplug や OPNplug とは別のプラグインになりました．名前・メーカー名・識別子が異なるので，両方を同時にインストールしておくことができます．VST3 プラグインは，対応したホストであれば，ADLplug や OPNplug の VST2・VST3 プラグインで保存したプロジェクトをそのまま開けます．また，自分の設定がまだないときは，ADLplug や OPNplug の設定を引き継ぎます（[ADLplug からの移行](#adlplug-からの移行) を参照）．
 - 対応する形式は，VST3，LV2，AU（macOS），AAX（PACE 社の署名がないため，読み込めるのは Pro Tools Developer だけ），スタンドアロンです．Windows では ASIO も使えます．VST2，JACK 用のスタンドアロンとその Non Session Manager への対応，32 ビット版はなくなりました．
-- 対応するシステムは，Windows 11 以降，Apple Silicon の macOS 26 以降，Linux です．Linux 向けには，Ubuntu 26.04 以降と，RHEL・AlmaLinux 10 以降・openSUSE のパッケージがあります．x86-64 向けのビルドは AVX2 に対応した CPU を必要とし，AVX-512 に対応した CPU 向けのビルドも用意しています．
+- 対応するシステムは，Windows 11 以降，Apple Silicon の macOS 27 以降，Linux です．Linux 向けには，Ubuntu 26.04 以降と，RHEL・AlmaLinux 10 以降・openSUSE のパッケージがあります．x86-64 向けのビルドは AVX2 に対応した CPU を必要とし，AVX-512 に対応した CPU 向けのビルドも用意しています．
 - libADLMIDI と libOPNMIDI のエミュレータコアを，チップの内部の写真から回路を再現した低レベルのコアも含めて，すべてビルドするようになりました．ADLplug-Next 独自のコア ADLplug-Next OPL3 も加わりました．YMF262-LLE と 1 サンプルずつ同じ音を出しながら，リアルタイムで鳴らせる速さがあります（[FM 音源コアの特徴](#fm-音源コアの特徴) を参照）．デフォルトのコア以外はビルドから外すことができ，外したコアで保存したプロジェクトは，そのビルドの同じチップのデフォルトのコアで鳴ります．
 - チップが出すサンプルを，プラグイン独自のフィルタでホストのレートに変換するようになりました．設定はエミュレータのメニューの「Resampling...」にあり，プロジェクトに保存されます（[チップのレートとホストのレート](#チップのレートとホストのレート) を参照）．音は，チップからホストまで，スタンドアロンではオーディオデバイスまで，倍精度で扱います．
 - OPNplug-Next の最初のチップの数が，OPNplug の 2 から 4 になりました．同時に鳴らせるのは 24 音で，General MIDI が求める最低限の数と同じです．プロジェクトは，保存したときの数のまま開きます．

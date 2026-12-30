@@ -9,8 +9,8 @@
 # Builds and tests ADLplug-Next and OPNplug-Next with Clang and LLD on Windows,
 # Linux and macOS, in Debug and Release; x86-64 builds are made for AVX2
 # (x86-64-v3), the least this project builds for, and the macOS builds for
-# Apple M1 and later. The checkout is plain git, and ci/setup.sh installs a
-# pinned toolchain.
+# Apple M1 and later, on the image of macOS 27, which GitHub names xcode-27. The
+# checkout is plain git, and ci/setup.sh installs a pinned toolchain.
 #
 # The sanitize jobs build both plugins on all three systems with the address,
 # undefined and vptr sanitizers and run the tests, leaving out the programs
@@ -112,10 +112,10 @@ jobs:
         arch: [avx2]
         preset: [adl-debug, adl-release, opn-debug, opn-release]
         include:
-          - { os: macos-26, arch: apple-m1, preset: adl-debug }
-          - { os: macos-26, arch: apple-m1, preset: adl-release }
-          - { os: macos-26, arch: apple-m1, preset: opn-debug }
-          - { os: macos-26, arch: apple-m1, preset: opn-release }
+          - { os: xcode-27, arch: apple-m1, preset: adl-debug }
+          - { os: xcode-27, arch: apple-m1, preset: adl-release }
+          - { os: xcode-27, arch: apple-m1, preset: opn-debug }
+          - { os: xcode-27, arch: apple-m1, preset: opn-release }
 
     steps:
       - name: Check out
@@ -186,8 +186,8 @@ jobs:
           # every input the fuzz targets once failed on.
           - { os: ubuntu-26.04, arch: native, preset: adl-rtsan, fuzz: false }
           - { os: ubuntu-26.04, arch: native, preset: opn-rtsan, fuzz: false }
-          - { os: macos-26, arch: native, preset: adl-sanitize, fuzz: false }
-          - { os: macos-26, arch: native, preset: opn-sanitize, fuzz: false }
+          - { os: xcode-27, arch: native, preset: adl-sanitize, fuzz: false }
+          - { os: xcode-27, arch: native, preset: opn-sanitize, fuzz: false }
 
     steps:
       - name: Check out
@@ -768,7 +768,7 @@ jobs:
     name: macOS installer
     needs: [build]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     permissions:
       contents: read
@@ -787,7 +787,7 @@ jobs:
       - name: Download the packs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir artifacts --pattern 'package-macos-*'
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir artifacts --pattern 'package-*-apple-m1-*'
 
       - name: Make and test the installer
         run: bash ci/installer-macos.sh artifacts package
