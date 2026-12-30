@@ -168,6 +168,10 @@ cmake --preset adl-release     # opn-release to build OPNplug-Next; *-relwithdeb
 cmake --build --preset adl-release     # likewise
 ```
 
+### Android standalone APKs
+
+On Linux, `bash ci/android-build.sh` builds two debug-signed standalone APKs, `ADLplug-Next.apk` and `OPNplug-Next.apk`, for ARM64 devices with Android 7.0 (API 24) or later. They can be installed directly; a separately signed release build is needed for store distribution. The script needs the native toolchain used by this project and an Android SDK with command-line tools; it installs the Android 35 platform, NDK 28.1.13356709 and CMake 3.22.1. The APKs are written to `build/android-apk/`. Android uses JUCE's Projucer exporter rather than the desktop CMake presets.
+
 The presets in `CMakePresets.json` (ready-made build settings) work on Windows, Linux and macOS alike. They select the LLVM toolchain, such as Clang and LLD (`CMAKE_LINKER_TYPE=LLD`), and Ninja. Their versions are not fixed, but LLVM 23 is recommended. Pass the options below to `cmake` to customise the build, on the same command line: `cmake --preset adl-release -DADLplug_GREYZONE_BANKS=ON`.
 
 Configuring without a preset stops with an error. The presets carry the compilers, the linker, the generator and the settings that ADLplug-Next is built and tested with, and a configuration put together by hand differs from them without saying so. `cmake --list-presets` names them all, and a build that has to differ can inherit one in a `CMakeUserPresets.json` of its own.
