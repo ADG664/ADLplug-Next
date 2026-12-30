@@ -258,9 +258,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(ADLplug_editor_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/render/x_errors.cc")
   target_link_libraries(ADLplug_editor_tests PRIVATE X11::X11)
   adlplug_own_sources("${PROJECT_SOURCE_DIR}/tools/render/x_errors.cc")
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-  target_sources(ADLplug_editor_tests PRIVATE "editor/message_loop_mac.mm")
-  adlplug_own_sources("editor/message_loop_mac.mm")
 endif()
 
 # They open windows, as render.editor does, so where there is no display they are

@@ -48,8 +48,6 @@
 #endif
 #if defined(JUCE_LINUX)
 #include "../../tools/render/x_errors.h"
-#elif defined(JUCE_MAC)
-#include "message_loop_mac.h"
 #endif
 #include <algorithm>
 #include <array>
@@ -57,6 +55,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <future>
 #include <memory>
@@ -68,6 +67,14 @@
 #include <vector>
 
 namespace resample = mp::resample;
+
+#if defined(JUCE_MAC)
+namespace juce {
+// Makes the application object of macOS, which the message loop is one of. JUCE
+// begins its own applications with this, and declares it in no header.
+void initialiseNSApplication();
+}
+#endif
 
 namespace {
 
@@ -87,13 +94,26 @@ T &needed(T *pointer, const char *file, int line, const char *what)
 // What a pointer points at, or the end of the test where it points at nothing.
 #define NEED(...) needed((__VA_ARGS__), __FILE__, __LINE__, #__VA_ARGS__)
 
-// JUCE, alive for one test.
+// Ends a test that would wait for ever. CTest would stop it in the end, with
+// nothing said of why.
+[[noreturn]] void give_up(const char *why)
+{
+    std::fprintf(stderr, "%s\n", why);
+    std::_Exit(1);
+}
+
+// JUCE, alive for one test. On macOS a host has made the application object by
+// the time that it loads a plugin, and the tests, which are the host here, make
+// it too. AppKit makes one along with the first window, but there are tests that
+// open none, and without the object there is no message loop to run.
 class Gui {
 public:
     Gui()
     {
 #if defined(JUCE_LINUX)
         report_x_errors();
+#elif defined(JUCE_MAC)
+        initialiseNSApplication();
 #endif
     }
 
@@ -115,8 +135,7 @@ private:
 };
 
 // Runs the script of a test beside the message loop, which the main thread, this
-// one, runs until the script has ended: JUCE's own loop, but on macOS, where that
-// one can miss the end (message_loop_mac.mm).
+// one, runs until the script has ended.
 template <class Script>
 void beside_the_message_loop(Script script)
 {
@@ -129,15 +148,12 @@ void beside_the_message_loop(Script script)
             std::fputs("the test cannot go on from there\n", stderr);
         }
         ended = true;
-#if !defined(JUCE_MAC)
         MessageManager::getInstance()->stopDispatchLoop();
-#endif
     });
-#if defined(JUCE_MAC)
-    run_message_loop_until(ended);
-#else
     MessageManager::getInstance()->runDispatchLoop();
-#endif
+    // The script waits for steps that nothing would do now.
+    if (!ended)
+        give_up("the message loop has ended, and the script of the test has not");
     thread.join();
 }
 
@@ -150,6 +166,8 @@ auto ui(Step step) -> decltype(step())
     std::packaged_task<decltype(step())()> task(std::move(step));
     std::future<decltype(step())> result = task.get_future();
     MessageManager::callAsync([posted = std::move(task)]() mutable { posted(); });
+    if (result.wait_for(std::chrono::seconds(60)) != std::future_status::ready)
+        give_up("the message thread has not done a step of the test within a minute");
     return result.get();
 }
 
