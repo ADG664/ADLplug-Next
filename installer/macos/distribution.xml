@@ -48,48 +48,48 @@ Installer showed the Japanese on a runner of CI.
     </choices-outline>
     <choice id="adl" title="ADLplug-Next" description="FM synthesizer plugins that recreate the Yamaha OPL3 (YMF262)."/>
     <choice id="adl.vst3" title="VST3" description="Into /Library/Audio/Plug-Ins/VST3.">
-        <pkg-ref id="io.github.yumakakei.ADLplug-Next.vst3"/>
+        <pkg-ref id="jp.yumakakei.ADLplug-Next.vst3"/>
     </choice>
     <choice id="adl.au" title="Audio Unit" description="Into /Library/Audio/Plug-Ins/Components.">
-        <pkg-ref id="io.github.yumakakei.ADLplug-Next.component"/>
+        <pkg-ref id="jp.yumakakei.ADLplug-Next.component"/>
     </choice>
     <choice id="adl.lv2" title="LV2" description="Into /Library/Audio/Plug-Ins/LV2.">
-        <pkg-ref id="io.github.yumakakei.ADLplug-Next.lv2"/>
+        <pkg-ref id="jp.yumakakei.ADLplug-Next.lv2"/>
     </choice>
     <choice id="adl.aax" title="AAX" description="Into /Library/Application Support/Avid/Audio/Plug-Ins. It has no PACE signature, so only Pro Tools Developer loads it.">
-        <pkg-ref id="io.github.yumakakei.ADLplug-Next.aaxplugin"/>
+        <pkg-ref id="jp.yumakakei.ADLplug-Next.aaxplugin"/>
     </choice>
     <choice id="adl.standalone" title="Standalone program" description="Into /Applications.">
-        <pkg-ref id="io.github.yumakakei.ADLplug-Next.app"/>
+        <pkg-ref id="jp.yumakakei.ADLplug-Next.app"/>
     </choice>
     <choice id="opn" title="OPNplug-Next" description="FM synthesizer plugins that recreate the Yamaha OPN2 (YM2612) and OPNA (YM2608)."/>
     <choice id="opn.vst3" title="VST3" description="Into /Library/Audio/Plug-Ins/VST3.">
-        <pkg-ref id="io.github.yumakakei.OPNplug-Next.vst3"/>
+        <pkg-ref id="jp.yumakakei.OPNplug-Next.vst3"/>
     </choice>
     <choice id="opn.au" title="Audio Unit" description="Into /Library/Audio/Plug-Ins/Components.">
-        <pkg-ref id="io.github.yumakakei.OPNplug-Next.component"/>
+        <pkg-ref id="jp.yumakakei.OPNplug-Next.component"/>
     </choice>
     <choice id="opn.lv2" title="LV2" description="Into /Library/Audio/Plug-Ins/LV2.">
-        <pkg-ref id="io.github.yumakakei.OPNplug-Next.lv2"/>
+        <pkg-ref id="jp.yumakakei.OPNplug-Next.lv2"/>
     </choice>
     <choice id="opn.aax" title="AAX" description="Into /Library/Application Support/Avid/Audio/Plug-Ins. It has no PACE signature, so only Pro Tools Developer loads it.">
-        <pkg-ref id="io.github.yumakakei.OPNplug-Next.aaxplugin"/>
+        <pkg-ref id="jp.yumakakei.OPNplug-Next.aaxplugin"/>
     </choice>
     <choice id="opn.standalone" title="Standalone program" description="Into /Applications.">
-        <pkg-ref id="io.github.yumakakei.OPNplug-Next.app"/>
+        <pkg-ref id="jp.yumakakei.OPNplug-Next.app"/>
     </choice>
     <choice id="documents" title="Licenses and the terms of the banks" description="Into /Library/Application Support/yumakakei/ADLplug-Next." visible="false" enabled="false" selected="true">
-        <pkg-ref id="io.github.yumakakei.ADLplug-Next.documents"/>
+        <pkg-ref id="jp.yumakakei.ADLplug-Next.documents"/>
     </choice>
-    <pkg-ref id="io.github.yumakakei.ADLplug-Next.vst3" version="@VERSION@">ADLplug-Next.vst3.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.ADLplug-Next.component" version="@VERSION@">ADLplug-Next.component.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.ADLplug-Next.lv2" version="@VERSION@">ADLplug-Next.lv2.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.ADLplug-Next.aaxplugin" version="@VERSION@">ADLplug-Next.aaxplugin.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.ADLplug-Next.app" version="@VERSION@">ADLplug-Next.app.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.OPNplug-Next.vst3" version="@VERSION@">OPNplug-Next.vst3.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.OPNplug-Next.component" version="@VERSION@">OPNplug-Next.component.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.OPNplug-Next.lv2" version="@VERSION@">OPNplug-Next.lv2.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.OPNplug-Next.aaxplugin" version="@VERSION@">OPNplug-Next.aaxplugin.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.OPNplug-Next.app" version="@VERSION@">OPNplug-Next.app.pkg</pkg-ref>
-    <pkg-ref id="io.github.yumakakei.ADLplug-Next.documents" version="@VERSION@">ADLplug-Next.documents.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.ADLplug-Next.vst3" version="@VERSION@">ADLplug-Next.vst3.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.ADLplug-Next.component" version="@VERSION@">ADLplug-Next.component.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.ADLplug-Next.lv2" version="@VERSION@">ADLplug-Next.lv2.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.ADLplug-Next.aaxplugin" version="@VERSION@">ADLplug-Next.aaxplugin.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.ADLplug-Next.app" version="@VERSION@">ADLplug-Next.app.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.OPNplug-Next.vst3" version="@VERSION@">OPNplug-Next.vst3.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.OPNplug-Next.component" version="@VERSION@">OPNplug-Next.component.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.OPNplug-Next.lv2" version="@VERSION@">OPNplug-Next.lv2.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.OPNplug-Next.aaxplugin" version="@VERSION@">OPNplug-Next.aaxplugin.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.OPNplug-Next.app" version="@VERSION@">OPNplug-Next.app.pkg</pkg-ref>
+    <pkg-ref id="jp.yumakakei.ADLplug-Next.documents" version="@VERSION@">ADLplug-Next.documents.pkg</pkg-ref>
 </installer-gui-script>

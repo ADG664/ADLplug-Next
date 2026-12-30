@@ -24,8 +24,9 @@ include(Version)
 project(ADLplug VERSION "${ADLplug_VERSION}" LANGUAGES C CXX)
 set(PROJECT_VENDOR "Yuma Kakei")
 # The maker as identifiers and paths name it, without the space of the name to
-# show: the account on GitHub, which the bundle identifiers are made from, and
-# the folder of the plugins' configuration (sources/configuration.cc).
+# show: in the domain yumakakei.jp, which the bundle identifiers and the LV2
+# URIs are made from, and as the folder of the plugins' configuration
+# (sources/configuration.cc).
 set(PROJECT_VENDOR_ID "yumakakei")
 set(PROJECT_CONTACT "Yuma Kakei <yumasansansan@gmail.com>")
 set(PROJECT_HOMEPAGE "https://github.com/yumakakei/ADLplug-Next")
@@ -675,8 +676,11 @@ elseif(ADLplug_CHIP STREQUAL "OPN2")
 else()
   message(FATAL_ERROR "unsupported chip ${ADLplug_CHIP}")
 endif()
-set(ADLplug_LV2URI "${PROJECT_HOMEPAGE}#${ADLplug_NAME}")
-set(ADLplug_BUNDLE_ID "io.github.${PROJECT_VENDOR_ID}.${ADLplug_NAME}")
+# In the maker's own domain, yumakakei.jp, which does not change with an account
+# or with where the project's page is: a host finds the LV2 plugin of a project
+# by its URI, and macOS knows a program by its bundle identifier.
+set(ADLplug_LV2URI "https://${PROJECT_VENDOR_ID}.jp/${ADLplug_NAME}")
+set(ADLplug_BUNDLE_ID "jp.${PROJECT_VENDOR_ID}.${ADLplug_NAME}")
 
 # The emulator cores of the chip (cmake/Cores.cmake), for the tests and for the
 # training of profile-guided optimisation.

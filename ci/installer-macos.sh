@@ -66,7 +66,7 @@ done
 { read -r version; read -r display; } < "$stage/version.txt"
 echo "Version $display"
 
-# One component package, io.github.yumakakei.<id>, in the file <id>.pkg.
+# One component package, jp.yumakakei.<id>, in the file <id>.pkg.
 component() {  # id root item location user_place
   local id=$1 root=$2 item=$3 location=$4 user_place=$5
   local scripts=$work/scripts/$id plist=$work/$id.plist
@@ -91,7 +91,7 @@ component() {  # id root item location user_place
     i=$((i + 1))
   done
   pkgbuild --root "$root" --install-location "$location" --component-plist "$plist" \
-    --scripts "$scripts" --identifier "io.github.yumakakei.$id" --version "$version" \
+    --scripts "$scripts" --identifier "jp.yumakakei.$id" --version "$version" \
     "$work/packages/$id.pkg"
 }
 
@@ -181,9 +181,9 @@ check_installed() {
   cmp "$stage/ADLplug-Next-banks.txt" "$where/ADLplug-Next-banks.txt"
   cmp "$stage/OPNplug-Next-banks.txt" "$where/OPNplug-Next-banks.txt"
   local receipts
-  receipts=$(pkgutil --pkgs | grep -c '^io\.github\.yumakakei\.' || true)
+  receipts=$(pkgutil --pkgs | grep -c '^jp\.yumakakei\.' || true)
   if [ "$receipts" -ne 11 ]; then
-    echo "error: there are $receipts receipts of io.github.yumakakei, not 11" >&2
+    echo "error: there are $receipts receipts of jp.yumakakei, not 11" >&2
     exit 1
   fi
 }
