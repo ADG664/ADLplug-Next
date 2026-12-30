@@ -48,9 +48,12 @@
 #endif
 #if defined(JUCE_LINUX)
 #include "../../tools/render/x_errors.h"
+#elif defined(JUCE_MAC)
+#include "message_loop_mac.h"
 #endif
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
@@ -112,20 +115,29 @@ private:
 };
 
 // Runs the script of a test beside the message loop, which the main thread, this
-// one, runs until the script has ended.
+// one, runs until the script has ended: JUCE's own loop, but on macOS, where that
+// one can miss the end (message_loop_mac.mm).
 template <class Script>
 void beside_the_message_loop(Script script)
 {
-    std::thread thread([&script] {
+    std::atomic<bool> ended = false;
+    std::thread thread([&script, &ended] {
         try {
             script();
         }
         catch (const Cannot_Go_On &) {
             std::fputs("the test cannot go on from there\n", stderr);
         }
+        ended = true;
+#if !defined(JUCE_MAC)
         MessageManager::getInstance()->stopDispatchLoop();
+#endif
     });
+#if defined(JUCE_MAC)
+    run_message_loop_until(ended);
+#else
     MessageManager::getInstance()->runDispatchLoop();
+#endif
     thread.join();
 }
 
