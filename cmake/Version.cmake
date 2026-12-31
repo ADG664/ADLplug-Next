@@ -54,7 +54,7 @@
 set(ADLplug_VERSION_BASE "bc9a041")
 set(ADLplug_VERSION_FIRST_MINOR 1)
 # The version of a release branch, which main has none of.
-set(ADLplug_VERSION_RELEASE "")
+set(ADLplug_VERSION_RELEASE "2.2.0")
 
 math(EXPR ADLplug_VERSION_ODD "${ADLplug_VERSION_FIRST_MINOR} % 2")
 if(NOT ADLplug_VERSION_ODD)
