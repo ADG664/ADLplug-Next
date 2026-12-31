@@ -25,5 +25,7 @@
 #define ADLplug_Version JucePlugin_VersionString
 #define ADLplug_VersionDisplay ADLPLUG_VERSION_DISPLAY
 // An odd minor or patch number marks a development version, as LV2 reads them:
-// 2.1.N on main, and 2.2.1 on a release branch between 2.2.0 and 2.2.2. For #if.
+// 2.1.N on main, and 2.2.1 on a release branch between 2.2.0 and 2.2.2. For if
+// constexpr rather than #if: every build then compiles what only a release does,
+// which main never is.
 #define ADLplug_VersionDevelopment ((((JucePlugin_VersionCode >> 8) | JucePlugin_VersionCode) & 1) != 0)
