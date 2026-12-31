@@ -232,6 +232,7 @@ EOF
 - Windows needs the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) (x64). The installer carries the latest at the time it was built, and installs it unless the system has that version or a newer one; with the zip archives, install it yourself.
 - The installers delete, before they install a plugin or a program, what is in its place, and the copies of it in the user's own places, which a host would find as well: `%LOCALAPPDATA%\Programs\Common\VST3` and `%APPDATA%\LV2` on Windows, `~/Library/Audio/Plug-Ins` and `~/Applications` on macOS.
 - On Linux, the user interface runs on X11: Xwayland in a Wayland session.
+- The Windows files are not signed. Windows shows that it protected your PC when you open the installer: then choose More info, and Run anyway. Where Smart App Control is on, Windows 11 blocks programs without a signature that it does not know, the installer and the plugins among them, and it has no way to allow a single one.
 - The macOS files are not notarized. macOS refuses to open the installer at first: then choose Open Anyway in System Settings, Privacy & Security, and what it installs needs nothing more. From the zip archive, remove the quarantine before use, for example `xattr -dr com.apple.quarantine ADLplug-Next.vst3`.
 - The AAX plugins have no PACE signature, so only Pro Tools Developer loads them.
 - The deb packages are for Ubuntu. Debian's dpkg does not know `Architecture-Variant`, so it would install the `amd64v3` and `amd64v4` packages on any processor.
