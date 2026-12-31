@@ -142,6 +142,10 @@ adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0015-ym3812-lle-a-write-to-a-full-buffer-waits-for-room.patch")
 adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0016-ymfm-a-write-to-a-full-queue-waits-for-room.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0017-arpeggiation-takes-the-note-that-plays-on-its-chip-channel.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0018-a-note-let-go-under-the-pedal-gets-no-new-user.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0001-the-resampler-runs-the-chip-at-the-rate-asked-for.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
@@ -168,3 +172,7 @@ adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0012-lle-a-write-to-a-full-buffer-waits-for-room.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0013-ymfm-a-write-to-a-full-queue-waits-for-room.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0014-arpeggiation-takes-the-note-that-plays-on-its-chip-channel.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0015-a-note-let-go-under-the-pedal-gets-no-new-user.patch")

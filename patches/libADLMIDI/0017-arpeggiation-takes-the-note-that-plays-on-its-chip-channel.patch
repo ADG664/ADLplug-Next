@@ -1,0 +1,82 @@
+SPDX-FileCopyrightText: 2010-2014 Joel Yliluoma <bisqwit@iki.fi>
+SPDX-FileCopyrightText: 2015-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Arpeggiation takes the note that plays on its chip channel
+
+With automatic arpeggiation on, updateArpeggio() ends a note that shares a chip channel once its sound is over: it looks the note up by its number, asks noteUpdate() to let it go on that chip channel, and starts the channel over. A MIDI channel can hold several notes of one number, as a note on of a number that is already sounding adds a note rather than replacing it, since the note off before it was left out in May 2025 to let a key sound twice. The number alone then finds the first of them, which may play on another chip channel. noteUpdate() finds nothing to let go on this one, the note that shares it stays, and the channel is started over for ever: the call that generates the sound never comes back. In a plugin that is the host's audio thread, and the host with it.
+
+What found it is a song whose note offs all name key 0, so that no key of it is ever let go, played with arpeggiation on: it hung after some twenty seconds with every bank and every number of chips tried. A key struck again before it is let go is enough, where all channels of the chips are taken and the sound of the note that shares one is over before its key is up. libOPNMIDI, whose code is the same here, was the one it was found in; libADLMIDI hangs in the same way.
+
+updateArpeggio() now looks for the note of that number that plays on the chip channel. So does prepareChipChannelForNewNote(), which moves a note away from a chip channel or ends it there to make room, and did so with the first note of that number too: the one that did play there stayed behind. Both only happen with arpeggiation on, which is off unless it is asked for; without it nothing changes.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/adlmidi_midiplay.cpp b/src/adlmidi_midiplay.cpp
+index 5af7769..bafffce 100644
+--- a/src/adlmidi_midiplay.cpp
++++ b/src/adlmidi_midiplay.cpp
+@@ -1775,7 +1775,7 @@ void MIDIplay::prepareChipChannelForNewNote(size_t c, const MIDIchannel::NoteInf
+         {
+             // Collision: Kill old note,
+             // UNLESS we're going to do arpeggio
+-            MIDIchannel::notes_iterator i (m_midiChannels[jd.loc.MidCh].ensure_find_activenote(jd.loc.note));
++            MIDIchannel::notes_iterator i (m_midiChannels[jd.loc.MidCh].ensure_find_activenote_at(jd.loc.note, static_cast<unsigned>(c)));
+ 
+             // Check if we can do arpeggio.
+             if(((jd.vibdelay_us < 70000) || (jd.kon_time_until_neglible_us > 20000000)) && jd.ins == ins)
+@@ -2156,7 +2156,7 @@ retry_arpeggio:
+                 {
+                     noteUpdate(
+                         d.loc.MidCh,
+-                        m_midiChannels[ d.loc.MidCh ].ensure_find_activenote(d.loc.note),
++                        m_midiChannels[ d.loc.MidCh ].ensure_find_activenote_at(d.loc.note, c),
+                         Upd_Off,
+                         static_cast<int32_t>(c));
+                     goto retry_arpeggio;
+@@ -2164,7 +2164,7 @@ retry_arpeggio:
+ 
+                 noteUpdate(
+                     d.loc.MidCh,
+-                    m_midiChannels[ d.loc.MidCh ].ensure_find_activenote(d.loc.note),
++                    m_midiChannels[ d.loc.MidCh ].ensure_find_activenote_at(d.loc.note, c),
+                     Upd_Pitch | Upd_Volume | Upd_Pan,
+                     static_cast<int32_t>(c));
+             }
+diff --git a/src/adlmidi_midiplay.hpp b/src/adlmidi_midiplay.hpp
+index ce70ecd..b070a1e 100644
+--- a/src/adlmidi_midiplay.hpp
++++ b/src/adlmidi_midiplay.hpp
+@@ -340,6 +340,31 @@ public:
+             return it;
+         }
+ 
++        /**
++         * @brief Find the note of a number that plays on a chip channel
++         *
++         * A channel can hold several notes of one number: a note on of a number
++         * that is already sounding adds a note rather than replacing it. Which of
++         * them plays on a chip channel is not told by the number alone.
++         */
++        notes_iterator find_activenote_at(unsigned note, unsigned chip_chan)
++        {
++            for(notes_iterator it = activenotes.begin(); !it.is_end(); ++it)
++            {
++                if(it->value.note == note && it->value.phys_find(chip_chan))
++                    return it;
++            }
++
++            return activenotes.end();
++        }
++
++        notes_iterator ensure_find_activenote_at(unsigned note, unsigned chip_chan)
++        {
++            notes_iterator it = find_activenote_at(note, chip_chan);
++            assert(!it.is_end());
++            return it;
++        }
++
+         notes_iterator find_or_create_activenote(unsigned note)
+         {
+             notes_iterator it = find_activenote(note);

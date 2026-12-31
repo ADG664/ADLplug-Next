@@ -172,6 +172,13 @@ Instrument plain_tone(int multiple)
     return ins;
 }
 
+// How many notes of one voice a chip plays at once.
+#if defined(ADLPLUG_OPL3)
+constexpr unsigned channels_of_a_chip = 18;
+#elif defined(ADLPLUG_OPN2)
+constexpr unsigned channels_of_a_chip = 6;
+#endif
+
 // Two notes of one instrument, two octaves apart, on a chip that has every other
 // channel taken by notes of another instrument at no volume.
 void two_notes_on_a_full_chip(Player &pl, bool arpeggio)
@@ -189,14 +196,9 @@ void two_notes_on_a_full_chip(Player &pl, bool arpeggio)
         const std::uint8_t message[3] {status, static_cast<std::uint8_t>(data), value};
         pl.play_midi(message, (status >> 4) == 0xc ? 2 : 3);
     };
-#if defined(ADLPLUG_OPL3)
-    constexpr unsigned channels = 18;
-#elif defined(ADLPLUG_OPN2)
-    constexpr unsigned channels = 6;
-#endif
     play(0xc1, 1, 0);
     play(0xb1, 7, 0);
-    for (unsigned i = 0; i + 1 < channels; ++i)
+    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
         play(0x91, 40 + i, 127);
     play(0x90, 60, 127);
     play(0x90, 84, 127);
@@ -261,6 +263,121 @@ ADLPLUG_TEST(arpeggiation_shares_a_channel)
             std::fprintf(stderr, "%u samples at a time: %u turns, %u and %u\n", frames_at_once, both.turns,
                          both.lower, both.higher);
     }
+}
+
+namespace {
+
+// The loudest sample of the next `frames` frames.
+double loudest(Player &pl, unsigned frames)
+{
+    std::vector<double> left(frames), right(frames);
+    for (unsigned at = 0; at < frames; at += 512)
+        pl.generate(&left[at], &right[at], std::min(512u, frames - at), 1);
+    double most = 0;
+    for (unsigned i = 0; i < frames; ++i)
+        most = std::max({most, std::fabs(left[i]), std::fabs(right[i])});
+    return most;
+}
+
+void play(Player &pl, std::uint8_t status, std::uint8_t data, std::uint8_t value = 0)
+{
+    const std::uint8_t message[3] {status, data, value};
+    pl.play_midi(message, (status >> 4) == 0xc ? 2 : 3);
+}
+
+}  // namespace
+
+// A key struck again before it is let go sounds twice, so a MIDI channel can hold
+// several notes of one key. Arpeggiation, which ends a note that shares a channel
+// of the chip once its sound is over, took the first of them, wherever that one
+// played, and tried again for ever: this test did not come to its end, and a host
+// did not either.
+ADLPLUG_TEST(arpeggiation_ends_a_key_struck_again)
+{
+    Player pl;
+    pl.init(44100);
+    CHECK(pl.set_num_chips(1));
+    pl.set_arpeggio(true);
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    // The sound of the first is over after a tenth of a second, as far as the
+    // library knows, and that of the second never is.
+    Instrument brief = plain_tone(1);
+    brief.delay_on_ms = 100;
+    pl.ensure_set_instrument(bank, 0, brief);
+    pl.ensure_set_instrument(bank, 1, plain_tone(2));
+
+    // The key sounds on a channel of its own, and others take all but one of the
+    // rest. Then it is struck again and has the last one, which another key comes
+    // to share.
+    play(pl, 0xc0, 1);
+    play(pl, 0x90, 60, 127);
+    play(pl, 0xc1, 1);
+    for (unsigned i = 0; i + 2 < channels_of_a_chip; ++i)
+        play(pl, 0x91, static_cast<std::uint8_t>(40 + i), 127);
+    play(pl, 0xc0, 0);
+    play(pl, 0x90, 60, 127);
+    CHECK(loudest(pl, 1024) > 0.01);
+    play(pl, 0x90, 84, 127);
+    CHECK(loudest(pl, 44100) > 0.01);
+
+    play(pl, 0x80, 60, 0);
+    play(pl, 0x80, 60, 0);
+    play(pl, 0x80, 84, 0);
+    for (unsigned i = 0; i + 2 < channels_of_a_chip; ++i)
+        play(pl, 0x81, static_cast<std::uint8_t>(40 + i), 0);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) < 0.001);
+}
+
+// Keys that are held while the sostenuto pedal goes down and comes up again, and
+// then let go under the sustain pedal, leave nothing behind. The library ends the
+// notes with the first pedal, and used to have the second one hold them all the
+// same, in records that it never filled in: channels of the chip with no sound on
+// them counted as taken, and the next note cut off one that was fading out.
+ADLPLUG_TEST(keys_let_go_after_the_sostenuto_pedal)
+{
+    Player pl;
+    pl.init(44100);
+    CHECK(pl.set_num_chips(1));
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_set_instrument(bank, 0, plain_tone(1));
+    Instrument fading = plain_tone(2);
+    fading.delay_off_ms = 3000;
+    for (unsigned op = 0; op < 4; ++op) {
+#if defined(ADLPLUG_OPL3)
+        fading.release(op, 11);
+#elif defined(ADLPLUG_OPN2)
+        fading.release(op, 4);
+#endif
+    }
+    pl.ensure_set_instrument(bank, 1, fading);
+
+    // All channels of the chip but one.
+    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
+        play(pl, 0x90, static_cast<std::uint8_t>(48 + i), 127);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0xb0, 66, 127);
+    play(pl, 0xb0, 66, 0);
+    play(pl, 0xb0, 64, 127);
+    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
+        play(pl, 0x80, static_cast<std::uint8_t>(48 + i), 0);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) < 0.001);
+
+    // On another MIDI channel, a note that fades out, and on a third one, at no
+    // volume, the note that comes after it.
+    play(pl, 0xc1, 1);
+    play(pl, 0x91, 72, 127);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0x81, 72, 0);
+    const double before = loudest(pl, 4410);
+    CHECK(before > 0.01);
+    play(pl, 0xb2, 7, 0);
+    play(pl, 0x92, 60, 127);
+    loudest(pl, 1024);  // what was on its way out already
+    CHECK(loudest(pl, 4410) > before / 2);
 }
 
 namespace {

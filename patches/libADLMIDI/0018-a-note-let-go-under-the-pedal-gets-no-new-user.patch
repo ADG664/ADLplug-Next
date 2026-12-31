@@ -1,0 +1,30 @@
+SPDX-FileCopyrightText: 2010-2014 Joel Yliluoma <bisqwit@iki.fi>
+SPDX-FileCopyrightText: 2015-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-3.0-or-later
+
+A note let go under the pedal gets no new user
+
+MIDIplay::noteUpdOff() marks the user of a chip channel as held by the pedal when a note is let go while the sustain pedal is down, and makes one where there is none. A note has none when what it played was ended while its key stayed down. The sostenuto pedal does that as it comes up, to the notes that it held, and with automatic arpeggiation on, two notes of one number that share a chip channel share one user as well, which the first of them to be let go takes with it. The new user then stands for a note that sounds no more: the chip channel counts as taken until the pedal comes up, and the next note takes the channel of one that is still fading out instead.
+
+The new user is not filled in either. A LocationData has no constructor and find_or_create_user() sets its location alone, so fixed_sustain, the times, the instrument and the other bits of sustained are whatever was there before. What found it is random playing with arpeggiation on under the undefined-behaviour sanitizer, which stopped at the load of a bool that was neither 0 nor 1 in addAge(), in libADLMIDI and in libOPNMIDI alike.
+
+noteUpdOff() now marks the user that is there, and makes none. A note that has its user, which is every other one, is let go as before.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/adlmidi_midiplay.cpp b/src/adlmidi_midiplay.cpp
+index bafffce..8332446 100644
+--- a/src/adlmidi_midiplay.cpp
++++ b/src/adlmidi_midiplay.cpp
+@@ -1379,7 +1379,9 @@ void MIDIplay::noteUpdOff(size_t midCh,
+     {
+         // Sustain: Forget about the note, but don't key it off.
+         //          Also will avoid overwriting it very soon.
+-        AdlChannel::users_iterator d = m_chipChannels[c].find_or_create_user(loc);
++        // A note whose user has gone, with what it played, has nothing left for
++        // the pedal to hold, and a new user would hold the channel for nothing.
++        AdlChannel::users_iterator d = m_chipChannels[c].find_user(loc);
+         if(!d.is_end())
+             d->value.sustained |= AdlChannel::LocationData::Sustain_Pedal; // note: not erased!
+ 
