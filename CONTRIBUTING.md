@@ -48,6 +48,10 @@ You may use AI to write code, commit messages and pull requests. What you submit
 - A contribution MUST NOT say that AI was used for it. No AI model or tool is named as an author or co-author, as in a `Co-authored-by` line, and no commit, pull request or comment says it.
 - Commits, pushes and pull requests MUST be made by a person, not by an AI agent. A signed commit is how a person shows that they made it and checked it.
 
+## Releases
+
+The maintainer makes the releases, as written in [docs/releasing.md](docs/releasing.md).
+
 ## License
 
 By contributing, you agree that your contribution is licensed under GPL-3.0-or-later, the license of ADLplug-Next's own code (see [License](README.md#license)).

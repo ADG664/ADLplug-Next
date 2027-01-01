@@ -65,9 +65,10 @@
 # later than that left behind are deleted by the next run.
 #
 # draft makes the release of the tag from those, as a draft, which only the
-# maintainer sees until they read it and publish it by hand. A draft of the same
-# tag that an earlier run left is replaced; a release that is published already
-# is left as it is, and the job fails. The tag stays as it was pushed.
+# maintainer sees until they read it and publish it by hand (docs/releasing.md
+# goes through a release step by step). A draft of the same tag that an earlier
+# run left is replaced; a release that is published already is left as it is,
+# and the job fails. The tag stays as it was pushed.
 set -euo pipefail
 
 homepage=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY
