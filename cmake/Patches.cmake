@@ -156,6 +156,12 @@ adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0022-ym3812-lle-and-ymf262-lle-the-sample-rate-is-scaled-in-64-bits.patch")
 adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0023-the-sostenuto-pedal-leaves-a-note-alone-while-its-key-is-down.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0024-two-notes-of-one-key-that-share-a-chip-channel-share-its-user-to-the-end.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0025-a-note-off-is-for-a-note-that-has-not-had-one.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0026-a-reset-and-all-sound-off-end-the-notes-that-a-pedal-holds.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0001-the-resampler-runs-the-chip-at-the-rate-asked-for.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
@@ -192,3 +198,9 @@ adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0017-lle-a-shift-register-shifts-in-an-unsigned-type.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0018-the-sostenuto-pedal-leaves-a-note-alone-while-its-key-is-down.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0019-two-notes-of-one-key-that-share-a-chip-channel-share-its-user-to-the-end.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0020-a-note-off-is-for-a-note-that-has-not-had-one.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0021-a-reset-and-all-sound-off-end-the-notes-that-a-pedal-holds.patch")

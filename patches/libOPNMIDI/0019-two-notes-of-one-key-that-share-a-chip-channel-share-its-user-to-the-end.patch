@@ -1,0 +1,108 @@
+SPDX-FileCopyrightText: 2010-2014 Joel Yliluoma <bisqwit@iki.fi>
+SPDX-FileCopyrightText: 2017-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Two notes of one key that share a chip channel share its user to the end
+
+With automatic arpeggiation on and every chip channel taken, a key that is struck again before it is let go can come to share a chip channel with itself. A user of a chip channel is known by its MIDI channel and its note number, so the two notes have one user there. The first of them to be let go took the user with it. The second fell silent, and stayed in the list of active notes with a chip channel that it had no user on.
+
+From there on, every update of that note went to the chip channel all the same. A move of the pitch wheel, or the vibrato, had noteUpdFreq() key the channel on again, and when the key was let go, noteUpdOff() found no user and did not key it off: the note sounded for ever, or until the channel was taken. Where another note had the channel by then, it got the pitch and the volume of this one. Of 3769 random performances with arpeggiation on and without any pedal, 15 went on sounding after every key had been let go.
+
+noteUpdate() now leaves the user alone as long as another note of the key plays on the channel. killOrEvacuate() moves all the notes that share a user to the new channel, or ends all of them, where it took the first it found.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/opnmidi_midiplay.cpp b/src/opnmidi_midiplay.cpp
+index 2e1376f..2abffa4 100644
+--- a/src/opnmidi_midiplay.cpp
++++ b/src/opnmidi_midiplay.cpp
+@@ -1305,7 +1305,11 @@ void OPNMIDIplay::noteUpdate(size_t midCh,
+ 
+         if(props_mask & Upd_Off) // note off
+         {
+-            noteUpdOff(midCh, info, my_loc, ins, props_mask & Upd_Mute);
++            // A user that two notes of one key share stays for the one that is left
++            if(m_midiChannels[midCh].shares_user_at(info, ins.chip_chan))
++                info.phys_erase_at(&ins);
++            else
++                noteUpdOff(midCh, info, my_loc, ins, props_mask & Upd_Mute);
+             --ccount;  // adjusts index accordingly
+             continue;
+         }
+@@ -1517,6 +1521,7 @@ void OPNMIDIplay::killOrEvacuate(size_t from_channel,
+     uint32_t maxChannels = OPN_MAX_CHIPS * 6;
+     OpnChannel::LocationData &jd = j->value;
+     MIDIchannel::NoteInfo &info = i->value;
++    const OpnChannel::Location loc = jd.loc;
+ 
+     // Before killing the note, check if it can be
+     // evacuated to another channel as an arpeggio
+@@ -1567,13 +1572,13 @@ void OPNMIDIplay::killOrEvacuate(size_t from_channel,
+                              info.vol, 0.0);
+             }
+ 
+-            info.phys_erase(static_cast<uint16_t>(from_channel));
+-
+-            MIDIchannel::NoteInfo::Phys* ps = info.phys_find_or_create(cs);
+-            if(!ps) // Overflow
+-                continue;
++            // Two notes of one key that share the user move together
++            for(; !i.is_end(); i = m_midiChannels[loc.MidCh].find_activenote_at(loc.note, static_cast<unsigned>(from_channel)))
++            {
++                i->value.phys_erase(static_cast<uint16_t>(from_channel));
++                i->value.phys_ensure_find_or_create(cs)->assign(jd.ins);
++            }
+ 
+-            ps->assign(jd.ins);
+             m_chipChannels[cs].users.push_back(jd);
+ #ifndef NDEBUG
+             if(!m_setup.enableAutoArpeggio)
+@@ -1584,11 +1589,14 @@ void OPNMIDIplay::killOrEvacuate(size_t from_channel,
+         }
+     }
+ 
+-    // Kill it
+-    noteUpdate(jd.loc.MidCh,
+-               i,
+-               Upd_Off,
+-               static_cast<int32_t>(from_channel));
++    // Kill it, and every other note of the key that shares the user
++    for(; !i.is_end(); i = m_midiChannels[loc.MidCh].find_activenote_at(loc.note, static_cast<unsigned>(from_channel)))
++    {
++        noteUpdate(loc.MidCh,
++                   i,
++                   Upd_Off,
++                   static_cast<int32_t>(from_channel));
++    }
+ }
+ 
+ void OPNMIDIplay::panic()
+diff --git a/src/opnmidi_midiplay.hpp b/src/opnmidi_midiplay.hpp
+index 1fd6023..9d6d5e8 100644
+--- a/src/opnmidi_midiplay.hpp
++++ b/src/opnmidi_midiplay.hpp
+@@ -387,6 +387,23 @@ public:
+             return it;
+         }
+ 
++        /**
++         * @brief Whether another note of the same number plays on a chip channel
++         *
++         * A key that is struck again while it sounds can come to share a chip
++         * channel with itself, and the two notes then have one user there.
++         */
++        bool shares_user_at(const NoteInfo &ni, unsigned chip_chan)
++        {
++            for(notes_iterator it = activenotes.begin(); !it.is_end(); ++it)
++            {
++                if(&it->value != &ni && it->value.note == ni.note && it->value.phys_find(chip_chan))
++                    return true;
++            }
++
++            return false;
++        }
++
+         /**
+          * @brief Emergency attempt to retrieve a free active note slot by clean-up from the junk
+          * @return true if got one extra free channel, otherwise it's a dead end

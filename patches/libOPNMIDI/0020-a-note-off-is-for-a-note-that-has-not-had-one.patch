@@ -1,0 +1,54 @@
+SPDX-FileCopyrightText: 2010-2014 Joel Yliluoma <bisqwit@iki.fi>
+SPDX-FileCopyrightText: 2017-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-3.0-or-later
+
+A note off is for a note that has not had one
+
+A percussion note sounds for thirty milliseconds at least. When it is let go sooner, noteOff() marks it, and it ends when its time is over. Until then it is among the active notes, and noteOff() took the first note of the number that it found there. When the drum was struck again and let go again within that time, the second note off went to the first note, which had had its own, and the second note was never let go. It sounded for as long as its instrument does, and its chip channel counted as taken all the while.
+
+noteOff() now passes over the notes that have had their note off. In random performances with percussion whose sound does not fade out by itself, 142 of 1246 went on sounding at the end, and none does now.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/opnmidi_midiplay.cpp b/src/opnmidi_midiplay.cpp
+index 2abffa4..5cccef5 100644
+--- a/src/opnmidi_midiplay.cpp
++++ b/src/opnmidi_midiplay.cpp
+@@ -1744,7 +1744,7 @@ void OPNMIDIplay::updatePortamento(size_t midCh)
+ void OPNMIDIplay::noteOff(size_t midCh, uint8_t note, bool forceNow)
+ {
+     MIDIchannel &ch = m_midiChannels[midCh];
+-    MIDIchannel::notes_iterator i = ch.find_activenote(note);
++    MIDIchannel::notes_iterator i = ch.find_activenote_to_release(note);
+ 
+     if(!i.is_end())
+     {
+diff --git a/src/opnmidi_midiplay.hpp b/src/opnmidi_midiplay.hpp
+index 9d6d5e8..8c3b0ae 100644
+--- a/src/opnmidi_midiplay.hpp
++++ b/src/opnmidi_midiplay.hpp
+@@ -314,6 +314,23 @@ public:
+             }
+         }
+ 
++        /**
++         * @brief Find the note of a number that a note off is for
++         *
++         * A percussion note that is let go before its shortest time is over stays
++         * active until then, and has had its note off.
++         */
++        notes_iterator find_activenote_to_release(unsigned note)
++        {
++            for(notes_iterator it = activenotes.begin(); !it.is_end(); ++it)
++            {
++                if(it->value.note == note && !it->value.isOnExtendedLifeTime)
++                    return it;
++            }
++
++            return activenotes.end();
++        }
++
+         notes_iterator find_activenote(unsigned note)
+         {
+             return activenotes.find_if(NoteInfo::FindPredicate(note));

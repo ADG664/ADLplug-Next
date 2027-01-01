@@ -21,7 +21,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <numeric>
+#include <random>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -181,10 +184,10 @@ constexpr unsigned channels_of_a_chip = 18;
 constexpr unsigned channels_of_a_chip = 6;
 #endif
 
-// Two notes of one instrument, two octaves apart, on a chip that has every other
-// channel taken by notes of another instrument at no volume. The sostenuto pedal
-// can go down between the two.
-void two_notes_on_a_full_chip(Player &pl, bool arpeggio, bool pedal = false)
+// Two notes of one instrument, two octaves apart unless told otherwise, on a chip
+// that has every other channel taken by notes of another instrument at no volume.
+// The sostenuto pedal can go down between the two.
+void two_notes_on_a_full_chip(Player &pl, bool arpeggio, bool pedal = false, unsigned second = 84)
 {
     pl.init(44100);
     CHECK(pl.set_num_chips(1));
@@ -206,7 +209,7 @@ void two_notes_on_a_full_chip(Player &pl, bool arpeggio, bool pedal = false)
     play(0x90, 60, 127);
     if (pedal)
         play(0xb0, 66, 127);
-    play(0x90, 84, 127);
+    play(0x90, second, 127);
 }
 
 // What is heard of the two in two seconds, by the time between one point where
@@ -347,6 +350,109 @@ ADLPLUG_TEST(arpeggiation_ends_a_key_struck_again)
     CHECK(loudest(pl, 4410) < 0.001);
 }
 
+// On a full chip, a key struck again comes to share the channel with itself. The
+// library has one record of the two there, which used to go with the first that was
+// let go. The second fell silent, and the next move of the pitch wheel had it sound
+// again, and nothing ended it any more.
+ADLPLUG_TEST(a_key_sharing_a_channel_with_itself_sounds_until_it_is_let_go_twice)
+{
+    Player pl;
+    two_notes_on_a_full_chip(pl, true, false, 60);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0x80, 60, 0);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0xe0, 0, 96);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0x80, 60, 0);
+    // The notes at no volume are faint rather than silent.
+    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
+        play(pl, 0x81, static_cast<std::uint8_t>(40 + i), 0);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) < 0.001);
+}
+
+// When a note of another instrument takes such a channel, the library moves what it
+// finds there to a channel that plays the same instrument, or ends it where there is
+// none: the two notes of the key together, either way.
+ADLPLUG_TEST(a_key_sharing_a_channel_with_itself_moves_and_ends_as_one)
+{
+    // Every channel has a note of one instrument. The lowest key is struck again and
+    // shares the channel it has, which the other instrument takes, and it moves in
+    // with the next key.
+    Player moving;
+    moving.init(44100);
+    CHECK(moving.set_num_chips(1));
+    moving.set_arpeggio(true);
+    Bank_Ref bank;
+    moving.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    moving.ensure_set_instrument(bank, 0, plain_tone(1));
+    moving.ensure_set_instrument(bank, 1, plain_tone(2));
+    for (unsigned i = 0; i < channels_of_a_chip; ++i)
+        play(moving, 0x90, static_cast<std::uint8_t>(40 + i), 127);
+    play(moving, 0x90, 40, 127);
+    play(moving, 0xc1, 1);
+    play(moving, 0x91, 72, 127);
+    CHECK(loudest(moving, 4410) > 0.01);
+    // That one ends, and the wheel moves while the key is down twice.
+    play(moving, 0x81, 72, 0);
+    loudest(moving, 4410);
+    play(moving, 0xe0, 0, 96);
+    play(moving, 0x80, 40, 0);
+    for (unsigned i = 0; i < channels_of_a_chip; ++i)
+        play(moving, 0x80, static_cast<std::uint8_t>(40 + i), 0);
+    loudest(moving, 4410);
+    CHECK(loudest(moving, 4410) < 0.001);
+
+    // No other channel plays the instrument of the key, whose sound is over sooner
+    // than that of the others, so that its channel is the one to be taken. The new
+    // note has it alone, and is heard without a turn of the other.
+    Player ending;
+    ending.init(44100);
+    CHECK(ending.set_num_chips(1));
+    ending.set_arpeggio(true);
+    ending.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    Instrument sooner = plain_tone(1);
+    sooner.delay_on_ms = 30000;
+    ending.ensure_set_instrument(bank, 0, sooner);
+    ending.ensure_set_instrument(bank, 1, plain_tone(2));
+    ending.ensure_set_instrument(bank, 2, plain_tone(1));
+    play(ending, 0xc1, 1);
+    play(ending, 0xb1, 7, 0);
+    play(ending, 0xc2, 2);
+    play(ending, 0x90, 60, 127);
+    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
+        play(ending, 0x91, static_cast<std::uint8_t>(40 + i), 127);
+    play(ending, 0x90, 60, 127);
+    play(ending, 0x92, 84, 127);
+    const Heard alone = listen(ending, 256);
+    CHECK(alone.lower == 0 && alone.higher > 1000 && alone.turns == 0);
+}
+
+// A drum sounds for thirty milliseconds at least, however soon it is let go. When it
+// was struck again in that time and let go again, the library took this for the first
+// drum, which had been let go already, and the second sounded for as long as its
+// instrument does.
+ADLPLUG_TEST(a_drum_struck_again_at_once_ends_as_it_is_let_go)
+{
+    Player pl;
+    pl.init(44100);
+    Bank_Ref drums;
+    pl.ensure_get_bank(Bank_Id(0, 0, true), Player::Bank_Create, drums);
+    Instrument drum = plain_tone(1);
+    drum.percussion_key_number = 60;
+    pl.ensure_set_instrument(drums, 60, drum);
+
+    for (unsigned strike = 0; strike < 2; ++strike) {
+        play(pl, 0x99, 60, 127);
+        play(pl, 0x89, 60, 0);
+        loudest(pl, 128);
+    }
+    CHECK(loudest(pl, 512) > 0.01);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) < 0.001);
+}
+
 namespace {
 
 using Midi_Message = std::array<std::uint8_t, 3>;
@@ -459,13 +565,11 @@ ADLPLUG_TEST(the_sostenuto_pedal_holds_what_it_took)
     }
 }
 
-// With arpeggiation, a key that is struck again before it is let go can come to
-// share a channel of the chip with itself. The library has one record of the two on
-// that channel, and it goes with the first that is let go. Under the sustain pedal
-// the second used to be given a new one, which was never filled in: channels of the
-// chip with no sound on them counted as taken, and the next note cut off one that
-// was fading out.
-ADLPLUG_TEST(a_key_struck_twice_leaves_nothing_under_the_sustain_pedal)
+// A key that shares every channel of the chip with itself, and the sustain pedal: it
+// sounds until it is let go as often as it was struck, the pedal holds it from there,
+// and as the pedal comes up, every channel is free again, so that the next note cuts
+// off none that is fading out.
+ADLPLUG_TEST(a_key_struck_twice_gives_its_channels_back_after_the_sustain_pedal)
 {
     Player pl;
     pl.init(44100);
@@ -498,9 +602,14 @@ ADLPLUG_TEST(a_key_struck_twice_leaves_nothing_under_the_sustain_pedal)
     }
     for (unsigned i = 0; i < channels_of_a_chip; ++i)
         play(pl, 0x80, 60, 0);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) > 0.01);
     play(pl, 0xb0, 64, 127);
     for (unsigned i = 0; i < channels_of_a_chip; ++i)
         play(pl, 0x80, 60, 0);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0xb0, 64, 0);
     loudest(pl, 4410);
     CHECK(loudest(pl, 4410) < 0.001);
 
@@ -516,6 +625,168 @@ ADLPLUG_TEST(a_key_struck_twice_leaves_nothing_under_the_sustain_pedal)
     play(pl, 0x92, 60, 127);
     loudest(pl, 1024);  // what was on its way out already
     CHECK(loudest(pl, 4410) > before / 2);
+}
+
+namespace {
+
+const std::uint8_t gs_reset[11] {0xf0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7f, 0x00, 0x41, 0xf7};
+const std::uint8_t xg_system_on[9] {0xf0, 0x43, 0x10, 0x4c, 0x00, 0x00, 0x7e, 0x00, 0xf7};
+
+}  // namespace
+
+// The resets of GM, GS and XG and All Sound Off end the notes that a pedal holds like
+// any other. They used to go on, and after a reset even with the pedals up, as it had
+// let go of those already. All Sound Off leaves a note no time to fade out.
+ADLPLUG_TEST(resets_and_all_sound_off_end_what_a_pedal_holds)
+{
+    Instrument fading = plain_tone(1);
+    fading.delay_off_ms = 3000;
+    for (unsigned op = 0; op < 4; ++op) {
+#if defined(ADLPLUG_OPL3)
+        fading.release(op, 11);
+#elif defined(ADLPLUG_OPN2)
+        fading.release(op, 4);
+#endif
+    }
+
+    for (unsigned ending = 0; ending < 4; ++ending) {
+        for (const std::uint8_t pedal : {std::uint8_t {64}, std::uint8_t {66}}) {
+            for (const bool let_go : {false, true}) {
+                Player pl;
+                pl.init(44100);
+                Bank_Ref bank;
+                pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+                pl.ensure_set_instrument(bank, 0, ending == 3 ? fading : plain_tone(1));
+                play(pl, 0x90, 60, 127);
+                play(pl, 0xb0, pedal, 127);
+                if (let_go)
+                    play(pl, 0x80, 60, 0);
+                loudest(pl, 4410);
+                CHECK(loudest(pl, 4410) > 0.01);
+
+                switch (ending) {
+                case 0: CHECK(pl.play_sysex(gm_system_on, sizeof gm_system_on)); break;
+                case 1: CHECK(pl.play_sysex(gs_reset, sizeof gs_reset)); break;
+                case 2: CHECK(pl.play_sysex(xg_system_on, sizeof xg_system_on)); break;
+                default: play(pl, 0xb0, 120, 0); break;
+                }
+                loudest(pl, 1024);  // what was on its way out already
+                CHECK(loudest(pl, 4410) < 0.001);
+            }
+        }
+    }
+}
+
+namespace {
+
+// Plays at random, with drums, pedals, the pitch wheel and everything else that a
+// note depends on, and returns how loud the player is once it has had time to fall
+// silent: after every key has been let go as often as it was struck and the pedals
+// have come up, or after a reset, or after All Sound Off, whatever is still down.
+double left_after_random_playing(unsigned seed, unsigned ending, unsigned emulator)
+{
+    std::mt19937 random(seed);
+    const auto up_to = [&random](unsigned count) { return static_cast<unsigned>(random() % count); };
+    const auto value = [&up_to] { return static_cast<std::uint8_t>(up_to(128)); };
+
+    Player pl;
+    pl.init(44100);
+    pl.set_emulator(emulator);
+    CHECK(pl.set_num_chips(1 + up_to(2)));
+    pl.set_arpeggio(up_to(2) != 0);
+    pl.set_channel_alloc_mode(static_cast<int>(up_to(4)) - 1);
+    Bank_Ref bank, drums;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_get_bank(Bank_Id(0, 0, true), Player::Bank_Create, drums);
+    constexpr std::array<std::uint16_t, 4> times {40000, 30000, 1000, 100};
+    for (unsigned i = 0; i < 8; ++i) {
+        Instrument ins = plain_tone(1 + static_cast<int>(i % 4));
+        ins.delay_on_ms = times[i / 2];
+        pl.ensure_set_instrument(bank, i, ins);
+        ins.percussion_key_number = static_cast<std::uint8_t>(40 + i);
+        pl.ensure_set_instrument(drums, 40 + i, ins);
+    }
+
+    const unsigned channels = 1 + up_to(4), keys = 1 + up_to(20), pace = 64u << up_to(6);
+    std::array<std::array<unsigned, 128>, 16> down {};
+    for (unsigned step = 0; step < 250; ++step) {
+        const unsigned channel = up_to(4) == 0 ? 9 : up_to(channels);
+        const auto key = static_cast<std::uint8_t>(40 + up_to(channel == 9 ? 8 : keys));
+        const auto status = [channel](unsigned kind) { return static_cast<std::uint8_t>(kind | channel); };
+        const std::uint8_t pedal = up_to(2) != 0 ? 127 : 0;
+        switch (up_to(20)) {
+        case 0: case 1: case 2: case 3: case 4: case 5:
+            play(pl, status(0x90), key, static_cast<std::uint8_t>(1 + up_to(127)));
+            ++down[channel][key];
+            break;
+        case 6: case 7: case 8: case 9:
+            play(pl, status(0x80), key, 0);
+            down[channel][key] -= down[channel][key] > 0 ? 1 : 0;
+            break;
+        case 10: play(pl, status(0xb0), 64, pedal); break;
+        case 11: play(pl, status(0xb0), 66, pedal); break;
+        case 12: play(pl, status(0xe0), value(), value()); break;
+        case 13: play(pl, status(0xc0), static_cast<std::uint8_t>(up_to(8))); break;
+        case 14: {
+            constexpr std::array<std::uint8_t, 8> controllers {1, 5, 7, 10, 11, 65, 74, 84};
+            play(pl, status(0xb0), controllers[up_to(8)], value());
+            break;
+        }
+        case 15:
+            if (up_to(4) == 0)
+                play(pl, status(0xb0), 121, 0);
+            break;
+        default: loudest(pl, pace); break;
+        }
+    }
+
+    if (ending == 1)
+        CHECK(pl.play_sysex(gm_system_on, sizeof gm_system_on));
+    for (unsigned channel = 0; channel < 16; ++channel) {
+        const auto controller = static_cast<std::uint8_t>(0xb0 | channel);
+        if (ending == 0) {
+            for (unsigned key = 0; key < 128; ++key)
+                for (; down[channel][key] > 0; --down[channel][key])
+                    play(pl, static_cast<std::uint8_t>(0x80 | channel), static_cast<std::uint8_t>(key), 0);
+            play(pl, controller, 64, 0);
+            play(pl, controller, 66, 0);
+        }
+        else if (ending == 2)
+            play(pl, controller, 120, 0);
+    }
+    loudest(pl, 4410);
+    return loudest(pl, 1024);
+}
+
+}  // namespace
+
+// Whatever was played, nothing sounds once it is over. This found each of the notes
+// that went on for ever in the tests above, and would find the next one. The last two
+// seeds are of performances in which a key shares a channel with itself, which is rare.
+ADLPLUG_TEST(nothing_sounds_after_random_playing)
+{
+    // A core that is fast in a Debug build, where the build has it.
+#if defined(ADLPLUG_OPL3)
+    constexpr std::string_view quick {"DOSBox 0.74-r4111 OPL3"};
+#elif defined(ADLPLUG_OPN2)
+    constexpr std::string_view quick {"MAME YM2612"};
+#endif
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    const auto found = std::find(names.begin(), names.end(), quick);
+    CHECK(found != names.end());
+    const unsigned emulator = found != names.end() ? static_cast<unsigned>(found - names.begin()) : 0;
+
+    std::vector<unsigned> seeds(40);
+    std::iota(seeds.begin(), seeds.end(), 1u);
+    seeds.insert(seeds.end(), {261, 441});
+    for (unsigned ending = 0; ending < 3; ++ending) {
+        for (const unsigned seed : seeds) {
+            const double left = left_after_random_playing(seed, ending, emulator);
+            CHECK(left < 0.001);
+            if (!(left < 0.001))
+                std::fprintf(stderr, "seed %u, ending %u: %f\n", seed, ending, left);
+        }
+    }
 }
 
 // A note goes on for as long as its key is down, on every emulator of the build
