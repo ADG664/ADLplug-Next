@@ -154,6 +154,8 @@ adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0021-ymf262-lle-the-phase-has-the-nineteen-bits-of-the-chip.patch")
 adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0022-ym3812-lle-and-ymf262-lle-the-sample-rate-is-scaled-in-64-bits.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0023-the-sostenuto-pedal-leaves-a-note-alone-while-its-key-is-down.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0001-the-resampler-runs-the-chip-at-the-rate-asked-for.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
@@ -188,3 +190,5 @@ adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0016-gens-the-lfo-counts-in-an-unsigned-type.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0017-lle-a-shift-register-shifts-in-an-unsigned-type.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0018-the-sostenuto-pedal-leaves-a-note-alone-while-its-key-is-down.patch")

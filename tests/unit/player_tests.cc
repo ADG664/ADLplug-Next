@@ -16,12 +16,14 @@
 #include "utility/pak.h"
 #include "JuceHeader.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -180,8 +182,9 @@ constexpr unsigned channels_of_a_chip = 6;
 #endif
 
 // Two notes of one instrument, two octaves apart, on a chip that has every other
-// channel taken by notes of another instrument at no volume.
-void two_notes_on_a_full_chip(Player &pl, bool arpeggio)
+// channel taken by notes of another instrument at no volume. The sostenuto pedal
+// can go down between the two.
+void two_notes_on_a_full_chip(Player &pl, bool arpeggio, bool pedal = false)
 {
     pl.init(44100);
     CHECK(pl.set_num_chips(1));
@@ -201,6 +204,8 @@ void two_notes_on_a_full_chip(Player &pl, bool arpeggio)
     for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
         play(0x91, 40 + i, 127);
     play(0x90, 60, 127);
+    if (pedal)
+        play(0xb0, 66, 127);
     play(0x90, 84, 127);
 }
 
@@ -263,6 +268,18 @@ ADLPLUG_TEST(arpeggiation_shares_a_channel)
             std::fprintf(stderr, "%u samples at a time: %u turns, %u and %u\n", frames_at_once, both.turns,
                          both.lower, both.higher);
     }
+}
+
+// So they do when the first is one that the sostenuto pedal took and whose key is
+// still down. The library used to cut it off, as it does a note whose key is up and
+// that a pedal holds: of that one it has too little left to play it in turns.
+ADLPLUG_TEST(arpeggiation_shares_the_channel_of_a_note_the_sostenuto_pedal_took)
+{
+    Player sharing;
+    two_notes_on_a_full_chip(sharing, true, true);
+    const Heard both = listen(sharing, 256);
+    CHECK(both.lower > 100 && both.higher > 400);
+    CHECK(both.turns >= 115 && both.turns <= 122);
 }
 
 namespace {
@@ -330,19 +347,138 @@ ADLPLUG_TEST(arpeggiation_ends_a_key_struck_again)
     CHECK(loudest(pl, 4410) < 0.001);
 }
 
-// Keys that are held while the sostenuto pedal goes down and comes up again, and
-// then let go under the sustain pedal, leave nothing behind. The library ends the
-// notes with the first pedal, and used to have the second one hold them all the
-// same, in records that it never filled in: channels of the chip with no sound on
-// them counted as taken, and the next note cut off one that was fading out.
-ADLPLUG_TEST(keys_let_go_after_the_sostenuto_pedal)
+namespace {
+
+using Midi_Message = std::array<std::uint8_t, 3>;
+
+// What a player makes of the messages, a tenth of a second after each of them, when
+// it is given those of the sostenuto pedal and when it is not.
+std::vector<double> sound_of(const std::vector<Midi_Message> &messages, bool with_the_pedal)
+{
+    Player pl;
+    pl.init(44100);
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_set_instrument(bank, 0, plain_tone(1));
+
+    constexpr unsigned frames = 4410;
+    std::vector<double> left(messages.size() * frames), right(left.size());
+    std::size_t at = 0;
+    for (const Midi_Message &message : messages) {
+        if (with_the_pedal || message[0] != 0xb0 || message[1] != 66)
+            pl.play_midi(message.data(), 3);
+        pl.generate(&left[at], &right[at], frames, 1);
+        at += frames;
+    }
+    left.insert(left.end(), right.begin(), right.end());
+    return left;
+}
+
+}  // namespace
+
+// The sostenuto pedal is for notes whose keys are let go while it is down. A note
+// whose key is held sounds as it does without the pedal, while that goes down, as
+// it comes up and after. The library used to end such a note as the pedal came up,
+// and to keep the pitch wheel from it while the pedal was down.
+ADLPLUG_TEST(the_sostenuto_pedal_leaves_a_held_key_alone)
+{
+    const std::vector<Midi_Message> messages {
+        {0x90, 60, 127}, {0xb0, 66, 127}, {0xe0, 0, 96}, {0xb0, 66, 0},
+        {0xb0, 7, 90},   {0x80, 60, 0},   {0xb0, 7, 90},
+    };
+    const std::vector<double> without = sound_of(messages, false);
+    CHECK(*std::max_element(without.begin(), without.end()) > 0.01);
+    CHECK(sound_of(messages, true) == without);
+
+    // Nor does a reset of the controllers end it, which lets the pedal go.
+    const std::vector<Midi_Message> reset {
+        {0x90, 60, 127}, {0xb0, 66, 127}, {0xb0, 121, 0}, {0xb0, 7, 90}, {0x80, 60, 0}, {0xb0, 7, 90},
+    };
+    CHECK(sound_of(reset, true) == sound_of(reset, false));
+}
+
+// A note that the pedal had ended while its key was down sounded again with the next
+// move of the pitch wheel, and nothing ended it any more: the key had no sound to
+// end when it was let go.
+ADLPLUG_TEST(a_key_held_through_the_sostenuto_pedal_ends_as_it_is_let_go)
+{
+    Player pl;
+    pl.init(44100);
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_set_instrument(bank, 0, plain_tone(1));
+
+    play(pl, 0x90, 60, 127);
+    play(pl, 0xb0, 66, 127);
+    play(pl, 0xb0, 66, 0);
+    play(pl, 0xe0, 0, 96);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0x80, 60, 0);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) < 0.001);
+}
+
+// What the pedal is for: it holds the notes whose keys were down as it went down,
+// once they are let go, and none that is struck after that. When the sustain pedal
+// is down as well, a note ends with the later of the two to come up.
+ADLPLUG_TEST(the_sostenuto_pedal_holds_what_it_took)
+{
+    Player pl;
+    pl.init(44100);
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_set_instrument(bank, 0, plain_tone(1));
+    const auto silent = [&pl] {
+        loudest(pl, 4410);  // what is on its way out
+        return loudest(pl, 4410) < 0.001;
+    };
+
+    play(pl, 0xb0, 66, 127);
+    play(pl, 0x90, 60, 127);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0x80, 60, 0);
+    CHECK(silent());
+    play(pl, 0xb0, 66, 0);
+
+    play(pl, 0x90, 60, 127);
+    play(pl, 0xb0, 66, 127);
+    play(pl, 0x80, 60, 0);
+    CHECK(!silent());
+    play(pl, 0xb0, 66, 0);
+    CHECK(silent());
+
+    for (const auto &[first, second] : {std::pair<std::uint8_t, std::uint8_t> {66, 64}, {64, 66}}) {
+        play(pl, 0x90, 60, 127);
+        play(pl, 0xb0, 66, 127);
+        play(pl, 0xb0, 64, 127);
+        play(pl, 0x80, 60, 0);
+        play(pl, 0xb0, first, 0);
+        CHECK(!silent());
+        play(pl, 0xb0, second, 0);
+        CHECK(silent());
+    }
+}
+
+// With arpeggiation, a key that is struck again before it is let go can come to
+// share a channel of the chip with itself. The library has one record of the two on
+// that channel, and it goes with the first that is let go. Under the sustain pedal
+// the second used to be given a new one, which was never filled in: channels of the
+// chip with no sound on them counted as taken, and the next note cut off one that
+// was fading out.
+ADLPLUG_TEST(a_key_struck_twice_leaves_nothing_under_the_sustain_pedal)
 {
     Player pl;
     pl.init(44100);
     CHECK(pl.set_num_chips(1));
+    pl.set_arpeggio(true);
     Bank_Ref bank;
     pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
-    pl.ensure_set_instrument(bank, 0, plain_tone(1));
+    // Its sound is over after half a minute, as far as the library knows, which
+    // shares a channel while that is more than twenty seconds away, and gives a
+    // new note the channel whose sound is over first.
+    Instrument tone = plain_tone(1);
+    tone.delay_on_ms = 30000;
+    pl.ensure_set_instrument(bank, 0, tone);
     Instrument fading = plain_tone(2);
     fading.delay_off_ms = 3000;
     for (unsigned op = 0; op < 4; ++op) {
@@ -354,15 +490,17 @@ ADLPLUG_TEST(keys_let_go_after_the_sostenuto_pedal)
     }
     pl.ensure_set_instrument(bank, 1, fading);
 
-    // All channels of the chip but one.
-    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
-        play(pl, 0x90, static_cast<std::uint8_t>(48 + i), 127);
-    CHECK(loudest(pl, 4410) > 0.01);
-    play(pl, 0xb0, 66, 127);
-    play(pl, 0xb0, 66, 0);
+    // Every channel of the chip has the key once, and then once more.
+    for (unsigned strike = 0; strike < 2; ++strike) {
+        for (unsigned i = 0; i < channels_of_a_chip; ++i)
+            play(pl, 0x90, 60, 127);
+        CHECK(loudest(pl, 4410) > 0.01);
+    }
+    for (unsigned i = 0; i < channels_of_a_chip; ++i)
+        play(pl, 0x80, 60, 0);
     play(pl, 0xb0, 64, 127);
-    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
-        play(pl, 0x80, static_cast<std::uint8_t>(48 + i), 0);
+    for (unsigned i = 0; i < channels_of_a_chip; ++i)
+        play(pl, 0x80, 60, 0);
     loudest(pl, 4410);
     CHECK(loudest(pl, 4410) < 0.001);
 

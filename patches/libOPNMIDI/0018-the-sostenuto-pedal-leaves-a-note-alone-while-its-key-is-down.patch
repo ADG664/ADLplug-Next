@@ -1,0 +1,119 @@
+SPDX-FileCopyrightText: 2010-2014 Joel Yliluoma <bisqwit@iki.fi>
+SPDX-FileCopyrightText: 2017-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-3.0-or-later
+
+The sostenuto pedal leaves a note alone while its key is down
+
+The sostenuto pedal holds the notes whose keys are down as it goes down, once the keys are let go. The library marked them as the pedal went down, in OpnChannel::LocationData::sustained, which says what holds a note whose key is up. Everything else that reads this field takes a note that is marked there for one whose key is up, and so the notes that the pedal had taken were treated as let go while their keys were down:
+
+- killSustainingNotes() ended them as the pedal came up, and with Reset All Controllers.
+- noteUpdFreq() kept the pitch wheel and the vibrato from them.
+- calculateChipChannelGoodness() had them give way to a new note before others.
+- prepareChipChannelForNewNote(), with automatic arpeggiation on, cut them off for a new note that could have shared the channel with them, and left that channel among those of the note that it had cut off, whose volume and pitch then went to the new one.
+
+The first of these left notes sounding for ever. A note that the pedal ended stayed in the list of active notes, since its key was down, and had no user on its chip channel any more. The next move of the pitch wheel had noteUpdFreq() key the channel on for it again, and when the key was let go, noteUpdOff() found no user and did not key the channel off. Of 1214 random performances with both pedals, whose keys were all let go and whose pedals were up at the end, 127 went on sounding.
+
+What the pedal takes now has a field of its own, and noteUpdOff() marks the note in sustained as its key is let go. A performance that does not use the pedal sounds as it did, sample for sample.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/opnmidi_midiplay.cpp b/src/opnmidi_midiplay.cpp
+index 1de8568..2e1376f 100644
+--- a/src/opnmidi_midiplay.cpp
++++ b/src/opnmidi_midiplay.cpp
+@@ -747,9 +747,8 @@ void OPNMIDIplay::realTime_Controller(uint8_t channel, uint8_t type, uint8_t val
+         break;
+ 
+     case 66: // Enable/disable sostenuto
+-        if(value >= 64) //Find notes and mark them as sostenutoed
+-            markSostenutoNotes(channel);
+-        else
++        markSostenutoNotes(channel, value >= 64);
++        if(value < 64)
+             killSustainingNotes(channel, -1, OpnChannel::LocationData::Sustain_Sostenuto);
+         break;
+ 
+@@ -771,6 +770,7 @@ void OPNMIDIplay::realTime_Controller(uint8_t channel, uint8_t type, uint8_t val
+         m_midiChannels[channel].resetAllControllers121();
+         noteUpdateAll(channel, Upd_Pan + Upd_Volume + Upd_Pitch);
+         // Kill all sustained notes
++        markSostenutoNotes(channel, false);
+         killSustainingNotes(channel, -1, OpnChannel::LocationData::Sustain_ANY);
+         break;
+ 
+@@ -1157,6 +1157,7 @@ void OPNMIDIplay::noteUpdPatch(const OpnChannel::Location &loc, const MIDIchanne
+     {
+         OpnChannel::LocationData &d = ci->value;
+         d.sustained = OpnChannel::LocationData::Sustain_None;
++        d.sostenuto = false;
+         d.vibdelay_us  = 0;
+         d.fixed_sustain = (ains->soundKeyOnMs == static_cast<uint16_t>(opnNoteOnMaxTime));
+         d.kon_time_until_neglible_us = 1000 * ains->soundKeyOnMs;
+@@ -1168,6 +1169,13 @@ void OPNMIDIplay::noteUpdOff(size_t midCh, MIDIchannel::NoteInfo &info, const Op
+ {
+     uint16_t c = ins.chip_chan;
+ 
++    // From here on the sostenuto pedal holds the note, if it took it. "sustained"
++    // is for what holds a note whose key is up: a note whose key is still down is
++    // bent, shares its channel and outlives the pedal, like any other.
++    OpnChannel::users_iterator taken = m_chipChannels[c].find_user(loc);
++    if(!taken.is_end() && taken->value.sostenuto)
++        taken->value.sustained |= OpnChannel::LocationData::Sustain_Sostenuto;
++
+     if(m_midiChannels[midCh].sustain == 0)
+     {
+         OpnChannel::users_iterator k = m_chipChannels[c].find_user(loc);
+@@ -1645,7 +1653,7 @@ void OPNMIDIplay::killSustainingNotes(int32_t midCh, int32_t this_adlchn, uint32
+     }
+ }
+ 
+-void OPNMIDIplay::markSostenutoNotes(int32_t midCh)
++void OPNMIDIplay::markSostenutoNotes(int32_t midCh, bool down)
+ {
+     Synth &synth = *m_synth;
+     uint32_t first = 0, last = synth.m_numChannels;
+@@ -1661,8 +1669,13 @@ void OPNMIDIplay::markSostenutoNotes(int32_t midCh)
+             OpnChannel::LocationData &jd = j->value;
+             ++jnext;
+ 
+-            if((jd.loc.MidCh == midCh) && (jd.sustained == OpnChannel::LocationData::Sustain_None))
+-                jd.sustained |= OpnChannel::LocationData::Sustain_Sostenuto;
++            if(jd.loc.MidCh != midCh)
++                continue;
++
++            if(!down)
++                jd.sostenuto = false;
++            else if(jd.sustained == OpnChannel::LocationData::Sustain_None)
++                jd.sostenuto = true;
+         }
+     }
+ }
+diff --git a/src/opnmidi_midiplay.hpp b/src/opnmidi_midiplay.hpp
+index e9b8b25..1fd6023 100644
+--- a/src/opnmidi_midiplay.hpp
++++ b/src/opnmidi_midiplay.hpp
+@@ -553,6 +553,8 @@ public:
+                 Sustain_ANY         = Sustain_Pedal | Sustain_Sostenuto
+             };
+             uint32_t sustained;
++            //! Taken by the sostenuto pedal while the key was down, and held by it once the key is let go
++            bool    sostenuto;
+             MIDIchannel::NoteInfo::Phys ins;  // a copy of that in phys[]
+             //! Has fixed sustain, don't iterate "on" timeout
+             bool    fixed_sustain;
+@@ -1102,10 +1104,11 @@ private:
+                              int32_t this_adlchn = -1,
+                              uint32_t sustain_type = OpnChannel::LocationData::Sustain_ANY);
+     /**
+-     * @brief Find active notes and mark them as sostenuto-sustained
+-     * @param MidCh MIDI channel, -1 - all MIDI channels
++     * @brief Have the sostenuto pedal take the notes whose keys are down, or let go of those it took
++     * @param midCh MIDI channel
++     * @param down Whether the pedal is down
+      */
+-    void markSostenutoNotes(int32_t midCh = -1);
++    void markSostenutoNotes(int32_t midCh, bool down);
+ 
+     /**
+      * @brief Set RPN event value
