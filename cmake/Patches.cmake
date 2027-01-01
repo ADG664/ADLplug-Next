@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+# SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # This file is part of ADLplug-Next. The SPDX lines name its copyright holder
@@ -146,6 +146,14 @@ adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0017-arpeggiation-takes-the-note-that-plays-on-its-chip-channel.patch")
 adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0018-a-note-let-go-under-the-pedal-gets-no-new-user.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0019-java-every-place-in-a-table-is-in-the-table.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0020-ymf262-lle-a-shift-register-shifts-in-an-unsigned-type.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0021-ymf262-lle-the-phase-has-the-nineteen-bits-of-the-chip.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0022-ym3812-lle-and-ymf262-lle-the-sample-rate-is-scaled-in-64-bits.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0001-the-resampler-runs-the-chip-at-the-rate-asked-for.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
@@ -176,3 +184,7 @@ adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0014-arpeggiation-takes-the-note-that-plays-on-its-chip-channel.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0015-a-note-let-go-under-the-pedal-gets-no-new-user.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0016-gens-the-lfo-counts-in-an-unsigned-type.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0017-lle-a-shift-register-shifts-in-an-unsigned-type.patch")

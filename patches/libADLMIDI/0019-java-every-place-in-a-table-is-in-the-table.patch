@@ -1,0 +1,69 @@
+SPDX-FileCopyrightText: 2008 Robson Cozendey <robson@cozendey.com>
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: LGPL-2.1-or-later
+
+JavaOPL3: every place in a table is in the table
+
+JavaOPL3 works out the place of a value in a table as a double and converts it to int. Three of these conversions can have a place that is not in the table, that int does not hold, or that is no number at all.
+
+The attack: getEnvelope() makes an index into attackTable of x, the position in an exponential attack, and holds the index to the table after it has converted it. x is minus infinity where the key was struck at 0 dB, and no number where the attack took no time then, since setActualAttackRate() multiplies nought by infinity for its beginning. An attack that takes no time does not look at x, but it can be given some before the first sample: with key scaling the rate goes by the pitch, so a note on and the pitch wheel after it at the same time are enough. Converting such an x to int is undefined behaviour. Processors make the smallest int or nought of it, and the attack begins at its top. It still does, and the place is converted only once it is known to be in the table.
+
+The waveform: getOutput() takes the sample at the phase, which counts up from the note on and is never taken back into [0,1). Times the 1024 samples of a waveform, it passes the largest int in the end: after 2097152 seconds divided by the frequency of the operator in hertz. What processors make of it then is one sample for ever, so the operator falls silent. Three organ notes from 3 kHz up were 12 dB down after five and a half minutes, and silent after half an hour; from 1 kHz up it took 17 minutes. The place is converted to 64 bits now, which are enough for thousands of years.
+
+The level: EnvelopeFromDB() has a table that goes from 0 dB to just before -120 dB. For -120 dB itself it read the element after the table, and for a level above 0 dB the one before it, which is the last sample of the eighth waveform. The top of the tremolo is above 0 dB, by less than a thousandth of one, as loadTremoloTable() adds it up. So an operator at its full level with the tremolo on had one sample of quite another level at each top of the tremolo, 3.7 times a second. -120 dB is silence now, as everything below it is, and what is above 0 dB is 0 dB.
+
+What found them is ADLplug-Next's fuzz target of MIDI through to synthesis, on 2026-12-31, and random playing that goes on for longer than that target does, both under the undefined-behaviour sanitizer. Random pieces that have none of this sound the same to the last bit.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/java/JavaOPL3.hpp b/src/chips/java/JavaOPL3.hpp
+index cc7d69d..5ae0cf9 100644
+--- a/src/chips/java/JavaOPL3.hpp
++++ b/src/chips/java/JavaOPL3.hpp
+@@ -996,8 +996,12 @@ static double EnvelopeFromDB(double db)
+ #if 0
+ 	return pow(10.0, db/10);
+ #else
+-	if (db < MIN_DB)
++	// The table goes from 0 dB to just before MIN_DB. The top of the tremolo is
++	// a little above 0 dB, as loadTremoloTable() adds it up.
++	if (db <= MIN_DB)
+ 		return 0;
++	if (db > 0)
++		db = 0;
+ 	return OPL3::OperatorData->dbpow[(int)floor(-db * DB_TABLE_RES)];
+ #endif
+ }
+@@ -1321,7 +1325,9 @@ double Operator::getOperatorOutput(OPL3 *OPL3, double modulator) {
+ }
+ 
+ double Operator::getOutput(double modulator, double outputPhase, double *waveform) {
+-	int sampleIndex = (int)floor((outputPhase + modulator) * OperatorDataStruct::waveLength) & (OperatorDataStruct::waveLength - 1);
++	// The phase is never taken back into [0,1), and an int does not hold where a
++	// note that has been held for some minutes is.
++	int sampleIndex = (int)((int64_t)floor((outputPhase + modulator) * OperatorDataStruct::waveLength) & (OperatorDataStruct::waveLength - 1));
+ 	return waveform[sampleIndex] * envelope;
+ }    
+ 
+@@ -1488,13 +1494,17 @@ double EnvelopeGenerator::getEnvelope(OPL3 *OPL3, int egt, int am) {
+ #if 0
+ 				envelope = -pow(2.0,x);
+ #else
+-				int index = (int)floor((x - ATTACK_MIN) / ATTACK_RES);
+-				if (index < 0)
++				// The place in the table is an int only once it is known to be in
++				// there. x is minus infinity where the key was struck at 0 dB, and
++				// no number where the attack took no time then and has been given
++				// some since: both are at the top, where the table begins.
++				double place = floor((x - ATTACK_MIN) / ATTACK_RES);
++				if (!(place >= 0))
+ 					envelope = OPL3::OperatorData->attackTable[0];
+-				else if (index >= ATTACK_TABLE_SIZE)
++				else if (place >= ATTACK_TABLE_SIZE)
+ 					envelope = OPL3::OperatorData->attackTable[ATTACK_TABLE_SIZE-1];
+ 				else
+-					envelope = OPL3::OperatorData->attackTable[index];
++					envelope = OPL3::OperatorData->attackTable[(int)place];
+ #endif
+ 				x += xAttackIncrement;
+ 				break;

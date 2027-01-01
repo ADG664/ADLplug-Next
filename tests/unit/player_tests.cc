@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+// SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // This file is part of ADLplug-Next. The SPDX lines name its copyright holder
@@ -380,6 +380,157 @@ ADLPLUG_TEST(keys_let_go_after_the_sostenuto_pedal)
     CHECK(loudest(pl, 4410) > before / 2);
 }
 
+// A note goes on for as long as its key is down, on every emulator of the build
+// but the low-level ones, which are a hundred times slower. By its end, what
+// counts up while a note sounds, such as the LFO of the OPN2 at its fastest here,
+// has gone round, in a type that may: the sanitizers see to that.
+ADLPLUG_TEST(a_held_note_goes_on)
+{
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    for (unsigned emulator = 0; emulator < names.size(); ++emulator) {
+        if (names[emulator].empty() || names[emulator].find("LLE") != std::string::npos)
+            continue;
+        Player pl;
+        pl.init(44100);
+        pl.set_emulator(emulator);
+        CHECK(pl.emulator() == emulator);
+        CHECK(pl.set_num_chips(1));
+        Bank_Ref bank;
+        pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+        Instrument ins = plain_tone(1);
+#if defined(ADLPLUG_OPL3)
+        pl.set_deep_tremolo(true);
+        pl.set_deep_vibrato(true);
+        for (unsigned op = 0; op < 4; ++op) {
+            ins.trem(op, true);
+            ins.vib(op, true);
+        }
+#elif defined(ADLPLUG_OPN2)
+        pl.set_lfo_enabled(true);
+        pl.set_lfo_frequency(7);
+        ins.ams(1);
+        ins.fms(3);
+        for (unsigned op = 0; op < 4; ++op)
+            ins.am(op, true);
+#endif
+        pl.ensure_set_instrument(bank, 0, ins);
+
+        // Half a second is longer than any turn of an LFO.
+        play(pl, 0x90, 84, 127);
+        const double first = loudest(pl, 22050);
+        loudest(pl, 88200);
+        const double last = loudest(pl, 22050);
+        CHECK(first > 0.01 && last > 0.9 * first && last < 1.1 * first);
+        if (!(first > 0.01 && last > 0.9 * first && last < 1.1 * first))
+            std::fprintf(stderr, "%s: %f at first, %f at last\n", names[emulator].c_str(), first, last);
+    }
+}
+
+// The same on the low-level emulators, which are given the highest key at fifteen
+// times its frequency instead: the phase of its operators goes round as many
+// times in a third of a second as that of other notes in many.
+ADLPLUG_TEST(a_high_note_of_the_low_level_emulators_goes_on)
+{
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    for (unsigned emulator = 0; emulator < names.size(); ++emulator) {
+        if (names[emulator].find("LLE") == std::string::npos)
+            continue;
+        Player pl;
+        pl.init(44100);
+        pl.set_emulator(emulator);
+        CHECK(pl.emulator() == emulator);
+        CHECK(pl.set_num_chips(1));
+        Bank_Ref bank;
+        pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+        pl.ensure_set_instrument(bank, 0, plain_tone(15));
+        play(pl, 0x90, 112, 127);
+        const double first = loudest(pl, 4410);
+        loudest(pl, 4410);
+        const double last = loudest(pl, 4410);
+        CHECK(first > 0.01 && last > 0.9 * first && last < 1.1 * first);
+        if (!(first > 0.01 && last > 0.9 * first && last < 1.1 * first))
+            std::fprintf(stderr, "%s: %f at first, %f at last\n", names[emulator].c_str(), first, last);
+    }
+}
+
+#if defined(ADLPLUG_OPL3)
+
+namespace {
+
+// A player with one chip of the Java emulator, whose program 0 is `ins`, or false
+// when the build has no such emulator.
+bool make_java_player(Player &pl, const Instrument &ins)
+{
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    unsigned emulator = 0;
+    while (emulator < names.size() && names[emulator].find("Java") == std::string::npos)
+        ++emulator;
+    if (emulator == names.size())
+        return false;
+    pl.init(44100);
+    pl.set_emulator(emulator);
+    CHECK(pl.emulator() == emulator);
+    CHECK(pl.set_num_chips(1));
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_set_instrument(bank, 0, ins);
+    return true;
+}
+
+}  // namespace
+
+// The Java emulator counts the phase of a note for as long as the note is held,
+// and the operator fell silent when an int no longer held it: after some minutes
+// of an ordinary note, and after 25 seconds of the highest key at fifteen times
+// its frequency.
+ADLPLUG_TEST(a_note_of_the_java_emulator_goes_on)
+{
+    Player pl;
+    if (!make_java_player(pl, plain_tone(15)))
+        return;
+    play(pl, 0x90, 112, 127);
+    const double first = loudest(pl, 22050);
+    for (int second = 0; second < 30; ++second)
+        loudest(pl, 44100);
+    const double last = loudest(pl, 22050);
+    CHECK(first > 0.01 && last > 0.9 * first);
+    if (!(first > 0.01 && last > 0.9 * first))
+        std::fprintf(stderr, "%f at first, %f at last\n", first, last);
+}
+
+// The top of a tremolo was a place before the table of levels in the Java
+// emulator, so that a note at its full level lost one sample there.
+ADLPLUG_TEST(a_tremolo_of_the_java_emulator_is_smooth)
+{
+    Instrument ins = plain_tone(1);
+    for (unsigned op = 0; op < 4; ++op)
+        ins.trem(op, true);
+    Player pl;
+    if (!make_java_player(pl, ins))
+        return;
+    play(pl, 0xb0, 7, 127);
+    play(pl, 0xb0, 11, 127);
+    play(pl, 0x90, 60, 127);
+    loudest(pl, 4410);
+
+    // Two seconds, which are seven turns of the tremolo. A sample of this tone is
+    // never far from the line between the two beside it, but for a lost one.
+    const unsigned frames = 88200;
+    std::vector<double> left(frames), right(frames);
+    for (unsigned at = 0; at < frames; at += 512)
+        pl.generate(&left[at], &right[at], std::min(512u, frames - at), 1);
+    double peak = 0, worst = 0;
+    for (unsigned i = 2; i < frames; ++i) {
+        peak = std::max(peak, std::fabs(left[i]));
+        worst = std::max(worst, std::fabs(left[i] - 2 * left[i - 1] + left[i - 2]));
+    }
+    CHECK(peak > 0.01 && worst < peak / 5);
+    if (!(peak > 0.01 && worst < peak / 5))
+        std::fprintf(stderr, "%f off the line at the worst, with a peak of %f\n", worst, peak);
+}
+
+#endif
+
 namespace {
 
 // How loud a note of 440 Hz is, held after as many others as said that were
@@ -425,6 +576,28 @@ double last_note_after(unsigned emulator, int notes)
 }
 
 }  // namespace
+
+// A host may say any rate, and every emulator is told it. The low-level ones of
+// the OPL scaled it in an int, which holds no more than two megahertz so: the
+// sanitizers see to this one.
+ADLPLUG_TEST(every_emulator_takes_a_high_rate)
+{
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    for (const unsigned rate : {192000u, 4000000u, 2147483647u}) {
+        for (unsigned emulator = 0; emulator < names.size(); ++emulator) {
+            if (names[emulator].empty())
+                continue;
+            Player pl;
+            pl.init(rate);
+            pl.set_emulator(emulator);
+            CHECK(pl.emulator() == emulator);
+            CHECK(pl.set_num_chips(1));
+            std::vector<double> left(64), right(64);
+            pl.generate(left.data(), right.data(), 64, 1);
+            CHECK(std::all_of(left.begin(), left.end(), [](double x) { return std::isfinite(x); }));
+        }
+    }
+}
 
 // More register writes at once than an emulator's queue holds go to the chip in
 // their order all the same, on every emulator of the build: the last note

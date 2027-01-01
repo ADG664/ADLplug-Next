@@ -1,0 +1,169 @@
+SPDX-FileCopyrightText: 2023 nukeykt
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-2.0-or-later
+
+YMF262-LLE: a shift register shifts in an unsigned type
+
+nuked_fmopl3.c simulates the chip gate by gate, and keeps each of its shift registers in an int. A register moves on with a left shift by one bit. The bits that have left the register of the chip stay in the int and move on as well, until they get to the sign, from where on C leaves the left shift of an int undefined. The undefined-behaviour sanitizer stops at the first of them as soon as the chip is reset:
+
+  nuked_fmopl3.c:48:48: runtime error: left shift of 2147483647 by 1 places cannot be represented in type 'int'
+
+The registers that move on so, in 22 places, do it in an unsigned int now, with SHIFT_REGISTER(), and what gets past its end is gone. Nothing else changes: with the same options, Clang makes the same code of each file as it was and as it is, to the byte, for x86-64 and for 64-bit ARM, with and without optimisation. The other left shifts are of values that have a range, and stay as they are, for the sanitizer to watch.
+
+Until now ADLplug-Next compiled these files with -fwrapv, which gives such a shift a meaning, and so kept it, and all else that overflows, from the sanitizer. It compiles them as any other file now.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/ymf262_lle/nuked_fmopl3.c b/src/chips/ymf262_lle/nuked_fmopl3.c
+index ca5b24c..13bd419 100644
+--- a/src/chips/ymf262_lle/nuked_fmopl3.c
++++ b/src/chips/ymf262_lle/nuked_fmopl3.c
+@@ -22,6 +22,12 @@
+ 
+ #include "nuked_fmopl3.h"
+ 
++/* A shift register as it moves on by one bit. It is kept in an int, where the bits
++ * that have left the register of the chip go on to the end and out. C leaves the
++ * left shift of an int undefined once they get to the sign, and that of an
++ * unsigned int not. */
++#define SHIFT_REGISTER(reg) ((int)((unsigned int)(reg) << 1))
++
+ 
+ enum {
+     eg_state_attack = 0,
+@@ -45,7 +51,7 @@ void FMOPL3_Clock(fmopl3_t *chip)
+ 
+     if (chip->mclk1)
+     {
+-        chip->ic_latch[0] = (chip->ic_latch[1] << 1) | (!chip->input.ic);
++        chip->ic_latch[0] = SHIFT_REGISTER(chip->ic_latch[1]) | (!chip->input.ic);
+     }
+     if (chip->mclk2)
+     {
+@@ -529,8 +535,8 @@ void FMOPL3_Clock(fmopl3_t *chip)
+ 
+     if (chip->clk1)
+     {
+-        chip->connect_l[0] = (chip->connect_l[1] << 1) | chip->connect[1];
+-        chip->connect_pair_l[0] = (chip->connect_pair_l[1] << 1) | chip->connect_pair[1];
++        chip->connect_l[0] = SHIFT_REGISTER(chip->connect_l[1]) | chip->connect[1];
++        chip->connect_pair_l[0] = SHIFT_REGISTER(chip->connect_pair_l[1]) | chip->connect_pair[1];
+         chip->fb_l[0][0] = chip->fb[1];
+         chip->fb_l[1][0] = chip->fb_l[0][1];
+         chip->pan_l[0][0] = chip->pan[1];
+@@ -578,7 +584,7 @@ void FMOPL3_Clock(fmopl3_t *chip)
+         if (chip->clk1)
+         {
+             fsm_reset = (chip->fsm_reset_l[1] & 2) == 0 && chip->reset1;
+-            chip->fsm_reset_l[0] = (chip->fsm_reset_l[1] << 1) | chip->reset1;
++            chip->fsm_reset_l[0] = SHIFT_REGISTER(chip->fsm_reset_l[1]) | chip->reset1;
+ 
+             fsm_of1 = (chip->fsm_cnt1[1] & 5) == 5;
+             fsm_of2 = (chip->fsm_cnt2[1] & 2) == 2 && fsm_of1;
+@@ -602,12 +608,12 @@ void FMOPL3_Clock(fmopl3_t *chip)
+             chip->fsm_l2[0] = chip->fsm_cnt == 16;
+             chip->fsm_l3[0] = chip->fsm_cnt == 20;
+             chip->fsm_l4[0] = chip->fsm_cnt == 52;
+-            chip->fsm_l5[0] = (chip->fsm_l5[1] << 1) | ((chip->fsm_cnt & 56) == 0);
+-            chip->fsm_l6[0] = (chip->fsm_l6[1] << 1) | ((chip->fsm_cnt & 56) == 8 || (chip->fsm_cnt & 62) == 16);
+-            chip->fsm_l7[0] = (chip->fsm_l7[1] << 1) | ((chip->fsm_cnt & 56) == 40 || (chip->fsm_cnt & 62) == 48);
+-            chip->fsm_l8[0] = (chip->fsm_l8[1] << 1) | ((chip->fsm_cnt & 48) == 16);
+-            chip->fsm_l9[0] = (chip->fsm_l9[1] << 1) | con_4op;
+-            chip->fsm_l10[0] = (chip->fsm_l10[1] << 1) | ((chip->connect_l[1] & 2) == 0 && (chip->connect_pair_l[1] & 2) != 0);
++            chip->fsm_l5[0] = SHIFT_REGISTER(chip->fsm_l5[1]) | ((chip->fsm_cnt & 56) == 0);
++            chip->fsm_l6[0] = SHIFT_REGISTER(chip->fsm_l6[1]) | ((chip->fsm_cnt & 56) == 8 || (chip->fsm_cnt & 62) == 16);
++            chip->fsm_l7[0] = SHIFT_REGISTER(chip->fsm_l7[1]) | ((chip->fsm_cnt & 56) == 40 || (chip->fsm_cnt & 62) == 48);
++            chip->fsm_l8[0] = SHIFT_REGISTER(chip->fsm_l8[1]) | ((chip->fsm_cnt & 48) == 16);
++            chip->fsm_l9[0] = SHIFT_REGISTER(chip->fsm_l9[1]) | con_4op;
++            chip->fsm_l10[0] = SHIFT_REGISTER(chip->fsm_l10[1]) | ((chip->connect_l[1] & 2) == 0 && (chip->connect_pair_l[1] & 2) != 0);
+         }
+ 
+         if (chip->clk2)
+@@ -705,8 +711,8 @@ void FMOPL3_Clock(fmopl3_t *chip)
+         chip->t2_of[0] = (value & 256) != 0;
+         chip->t2_cnt[0] = (chip->t2_start_l[1] & 1) == 0 ? 0 : (value & 255);
+ 
+-        chip->t1_start_l[0] = (chip->t1_start_l[1] << 1) | chip->t1_start;
+-        chip->t2_start_l[0] = (chip->t2_start_l[1] << 1) | chip->t2_start;
++        chip->t1_start_l[0] = SHIFT_REGISTER(chip->t1_start_l[1]) | chip->t1_start;
++        chip->t2_start_l[0] = SHIFT_REGISTER(chip->t2_start_l[1]) | chip->t2_start;
+     }
+     if (chip->clk2)
+     {
+@@ -733,7 +739,7 @@ void FMOPL3_Clock(fmopl3_t *chip)
+ 
+     if (chip->clk1)
+     {
+-        chip->rh_sel[0] = (chip->rh_sel[1] << 1) | chip->rh_sel0;
++        chip->rh_sel[0] = SHIFT_REGISTER(chip->rh_sel[1]) | chip->rh_sel0;
+     }
+     if (chip->clk2)
+     {
+@@ -1181,7 +1187,7 @@ void FMOPL3_Clock(fmopl3_t *chip)
+         if (chip->reset1)
+             noise_bit = 0;
+ 
+-        chip->noise_lfsr[0] = (chip->noise_lfsr[1] << 1) | noise_bit;
++        chip->noise_lfsr[0] = SHIFT_REGISTER(chip->noise_lfsr[1]) | noise_bit;
+     }
+     if (chip->rclk2)
+     {
+@@ -1341,8 +1347,8 @@ void FMOPL3_Clock(fmopl3_t *chip)
+             chip->op_shift[0] = (att >> 8) & 15;
+             chip->op_pow[0] = pw;
+ 
+-            chip->op_mute[0] = (chip->op_mute[1] << 1) | mute;
+-            chip->op_sign[0] = (chip->op_sign[1] << 1) | sign;
++            chip->op_mute[0] = SHIFT_REGISTER(chip->op_mute[1]) | mute;
++            chip->op_sign[0] = SHIFT_REGISTER(chip->op_sign[1]) | sign;
+ 
+             value = 0;
+ 
+@@ -1357,25 +1363,25 @@ void FMOPL3_Clock(fmopl3_t *chip)
+             for (i = 0; i < 13; i++)
+             {
+                 int bit;
+-                chip->op_fb[0][i][0] = chip->op_fb[0][i][1] << 1;
++                chip->op_fb[0][i][0] = SHIFT_REGISTER(chip->op_fb[0][i][1]);
+                 if (chip->fsm_out[15])
+                     bit = (value >> i) & 1;
+                 else
+                     bit = (chip->op_fb[0][i][1] >> 8) & 1;
+                 chip->op_fb[0][i][0] |= bit;
+-                chip->op_fb[1][i][0] = chip->op_fb[1][i][1] << 1;
++                chip->op_fb[1][i][0] = SHIFT_REGISTER(chip->op_fb[1][i][1]);
+                 if (chip->fsm_out[15])
+                     bit = (chip->op_fb[0][i][1] >> 8) & 1;
+                 else
+                     bit = (chip->op_fb[1][i][1] >> 8) & 1;
+                 chip->op_fb[1][i][0] |= bit;
+-                chip->op_fb[2][i][0] = chip->op_fb[2][i][1] << 1;
++                chip->op_fb[2][i][0] = SHIFT_REGISTER(chip->op_fb[2][i][1]);
+                 if (chip->fsm_out[15])
+                     bit = (chip->op_fb[1][i][1] >> 8) & 1;
+                 else
+                     bit = (chip->op_fb[2][i][1] >> 8) & 1;
+                 chip->op_fb[2][i][0] |= bit;
+-                chip->op_fb[3][i][0] = chip->op_fb[3][i][1] << 1;
++                chip->op_fb[3][i][0] = SHIFT_REGISTER(chip->op_fb[3][i][1]);
+                 if (chip->fsm_out[15])
+                     bit = (chip->op_fb[2][i][1] >> 8) & 1;
+                 else
+@@ -1656,7 +1662,7 @@ void FMOPL3_Clock(fmopl3_t *chip)
+ 
+     if (chip->mclk1)
+     {
+-        chip->prescaler1_reset[0] = (chip->prescaler1_reset[1] << 1) | chip->reset1;
++        chip->prescaler1_reset[0] = SHIFT_REGISTER(chip->prescaler1_reset[1]) | chip->reset1;
+ 
+         if (!(chip->prescaler1_reset[1] & 2) && chip->reset1)
+             chip->prescaler1_cnt[0] = 0;
+@@ -1667,7 +1673,7 @@ void FMOPL3_Clock(fmopl3_t *chip)
+     if (chip->aclk1)
+     {
+         int prescaler2_reset = !(chip->prescaler2_reset_l[1] & 2) && chip->reset1;
+-        chip->prescaler2_reset_l[0] = (chip->prescaler2_reset_l[1] << 1) | chip->reset1;
++        chip->prescaler2_reset_l[0] = SHIFT_REGISTER(chip->prescaler2_reset_l[1]) | chip->reset1;
+ 
+         if (prescaler2_reset)
+             chip->prescaler2_cnt[0] = 0;
