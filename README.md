@@ -307,6 +307,11 @@ The plugins go into `lib/vst3` and `lib/lv2` under that directory (`/usr/local/l
 
 ### Change Log
 
+**2.2.2**
+
+- Fixed: notes that went on sounding when they should have ended. With the sostenuto pedal, this happened when the pitch wheel moved after the pedal had come up and the key was still down. With arpeggiation on, it happened now and then when a key was struck again before it was let go. A drum struck twice within thirty milliseconds could go on for as long as its instrument sounds. The resets of GM, GS and XG and All Sound Off (CC 120) did not end the notes that a pedal held.
+- Fixed: the sostenuto pedal ended notes whose keys were still down as it came up, and the pitch wheel did not reach them while it was down. With arpeggiation on, a key struck again could fall silent as it was let go for the first time.
+
 **2.2.0**
 
 The first release of ADLplug-Next, after the development builds numbered 1.99.N and 2.1.N. What changed from upstream ADLplug:
