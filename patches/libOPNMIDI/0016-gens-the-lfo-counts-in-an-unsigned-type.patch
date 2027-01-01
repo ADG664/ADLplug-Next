@@ -1,0 +1,29 @@
+SPDX-FileCopyrightText: 1999-2002 Stéphane Dallongeville
+SPDX-FileCopyrightText: 2003-2004 Stéphane Akhoun
+SPDX-FileCopyrightText: 2008-2015 David Korth
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-2.0-or-later
+
+GENS: the LFO counts in an unsigned type
+
+Ym2612::update() adds the step of the LFO to its counter with every sample, and takes ten bits from the middle of it for the place in the LFO's tables, so the counter is to go round when it is full. It is an int, for which going round is undefined behaviour. It is full after a tenth of a second with the fastest of the LFO's eight frequencies and after two seconds with the slowest. Compilers let it go round all the same, so there was nothing wrong to hear.
+
+The counter is an unsigned int now, as the frequency counters of the operators are, which go round as well. The ten bits are the same, and so is the sound, to the last bit.
+
+What found it is random playing on every emulator for longer than ADLplug-Next's fuzz targets do, under the undefined-behaviour sanitizer.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/gens/Ym2612_p.hpp b/src/chips/gens/Ym2612_p.hpp
+index 1820dd9..dc8b651 100644
+--- a/src/chips/gens/Ym2612_p.hpp
++++ b/src/chips/gens/Ym2612_p.hpp
+@@ -119,7 +119,7 @@ class Ym2612Private
+ 			int status;		// YM2612 Status (timer overflow)
+ 			int OPNAadr;		// addresse pour l'écriture dans l'OPN A (propre à l'émulateur)
+ 			int OPNBadr;		// addresse pour l'écriture dans l'OPN B (propre à l'émulateur)
+-			int LFOcnt;		// LFO counter = compteur-fréquence pour le LFO
++			unsigned int LFOcnt;	// LFO counter, which goes round = compteur-fréquence pour le LFO
+ 			int LFOinc;		// LFO step counter = pas d'incrémentation du compteur-fréquence du LFO
+ 						// plus le pas est grand, plus la fréquence est grande
+ 

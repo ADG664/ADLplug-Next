@@ -4,7 +4,7 @@
 //          http://www.boost.org/LICENSE_1_0.txt)
 //
 // SPDX-FileCopyrightText: 2018-2019 Jean Pierre Cimalando
-// SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+// SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 // SPDX-License-Identifier: BSL-1.0 AND GPL-3.0-or-later
 //
 // This file comes from ADLplug and was modified for ADLplug-Next. The notice at
@@ -25,5 +25,7 @@
 #define ADLplug_Version JucePlugin_VersionString
 #define ADLplug_VersionDisplay ADLPLUG_VERSION_DISPLAY
 // An odd minor or patch number marks a development version, as LV2 reads them:
-// 2.1.N on main, and 2.2.1 on a release branch between 2.2.0 and 2.2.2. For #if.
+// 2.3.N on main, and 2.2.1 on a release branch between 2.2.0 and 2.2.2. For if
+// constexpr rather than #if: every build then compiles what only a release does,
+// which main never is.
 #define ADLplug_VersionDevelopment ((((JucePlugin_VersionCode >> 8) | JucePlugin_VersionCode) & 1) != 0)

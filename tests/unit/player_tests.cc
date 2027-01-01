@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+// SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // This file is part of ADLplug-Next. The SPDX lines name its copyright holder
@@ -172,6 +172,13 @@ Instrument plain_tone(int multiple)
     return ins;
 }
 
+// How many notes of one voice a chip plays at once.
+#if defined(ADLPLUG_OPL3)
+constexpr unsigned channels_of_a_chip = 18;
+#elif defined(ADLPLUG_OPN2)
+constexpr unsigned channels_of_a_chip = 6;
+#endif
+
 // Two notes of one instrument, two octaves apart, on a chip that has every other
 // channel taken by notes of another instrument at no volume.
 void two_notes_on_a_full_chip(Player &pl, bool arpeggio)
@@ -189,14 +196,9 @@ void two_notes_on_a_full_chip(Player &pl, bool arpeggio)
         const std::uint8_t message[3] {status, static_cast<std::uint8_t>(data), value};
         pl.play_midi(message, (status >> 4) == 0xc ? 2 : 3);
     };
-#if defined(ADLPLUG_OPL3)
-    constexpr unsigned channels = 18;
-#elif defined(ADLPLUG_OPN2)
-    constexpr unsigned channels = 6;
-#endif
     play(0xc1, 1, 0);
     play(0xb1, 7, 0);
-    for (unsigned i = 0; i + 1 < channels; ++i)
+    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
         play(0x91, 40 + i, 127);
     play(0x90, 60, 127);
     play(0x90, 84, 127);
@@ -265,6 +267,194 @@ ADLPLUG_TEST(arpeggiation_shares_a_channel)
 
 namespace {
 
+// The loudest sample of the next `frames` frames.
+double loudest(Player &pl, unsigned frames)
+{
+    std::vector<double> left(frames), right(frames);
+    for (unsigned at = 0; at < frames; at += 512)
+        pl.generate(&left[at], &right[at], std::min(512u, frames - at), 1);
+    double most = 0;
+    for (unsigned i = 0; i < frames; ++i)
+        most = std::max({most, std::fabs(left[i]), std::fabs(right[i])});
+    return most;
+}
+
+void play(Player &pl, std::uint8_t status, std::uint8_t data, std::uint8_t value = 0)
+{
+    const std::uint8_t message[3] {status, data, value};
+    pl.play_midi(message, (status >> 4) == 0xc ? 2 : 3);
+}
+
+}  // namespace
+
+// A key struck again before it is let go sounds twice, so a MIDI channel can hold
+// several notes of one key. Arpeggiation, which ends a note that shares a channel
+// of the chip once its sound is over, took the first of them, wherever that one
+// played, and tried again for ever: this test did not come to its end, and a host
+// did not either.
+ADLPLUG_TEST(arpeggiation_ends_a_key_struck_again)
+{
+    Player pl;
+    pl.init(44100);
+    CHECK(pl.set_num_chips(1));
+    pl.set_arpeggio(true);
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    // The sound of the first is over after a tenth of a second, as far as the
+    // library knows, and that of the second never is.
+    Instrument brief = plain_tone(1);
+    brief.delay_on_ms = 100;
+    pl.ensure_set_instrument(bank, 0, brief);
+    pl.ensure_set_instrument(bank, 1, plain_tone(2));
+
+    // The key sounds on a channel of its own, and others take all but one of the
+    // rest. Then it is struck again and has the last one, which another key comes
+    // to share.
+    play(pl, 0xc0, 1);
+    play(pl, 0x90, 60, 127);
+    play(pl, 0xc1, 1);
+    for (unsigned i = 0; i + 2 < channels_of_a_chip; ++i)
+        play(pl, 0x91, static_cast<std::uint8_t>(40 + i), 127);
+    play(pl, 0xc0, 0);
+    play(pl, 0x90, 60, 127);
+    CHECK(loudest(pl, 1024) > 0.01);
+    play(pl, 0x90, 84, 127);
+    CHECK(loudest(pl, 44100) > 0.01);
+
+    play(pl, 0x80, 60, 0);
+    play(pl, 0x80, 60, 0);
+    play(pl, 0x80, 84, 0);
+    for (unsigned i = 0; i + 2 < channels_of_a_chip; ++i)
+        play(pl, 0x81, static_cast<std::uint8_t>(40 + i), 0);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) < 0.001);
+}
+
+// Keys that are held while the sostenuto pedal goes down and comes up again, and
+// then let go under the sustain pedal, leave nothing behind. The library ends the
+// notes with the first pedal, and used to have the second one hold them all the
+// same, in records that it never filled in: channels of the chip with no sound on
+// them counted as taken, and the next note cut off one that was fading out.
+ADLPLUG_TEST(keys_let_go_after_the_sostenuto_pedal)
+{
+    Player pl;
+    pl.init(44100);
+    CHECK(pl.set_num_chips(1));
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_set_instrument(bank, 0, plain_tone(1));
+    Instrument fading = plain_tone(2);
+    fading.delay_off_ms = 3000;
+    for (unsigned op = 0; op < 4; ++op) {
+#if defined(ADLPLUG_OPL3)
+        fading.release(op, 11);
+#elif defined(ADLPLUG_OPN2)
+        fading.release(op, 4);
+#endif
+    }
+    pl.ensure_set_instrument(bank, 1, fading);
+
+    // All channels of the chip but one.
+    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
+        play(pl, 0x90, static_cast<std::uint8_t>(48 + i), 127);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0xb0, 66, 127);
+    play(pl, 0xb0, 66, 0);
+    play(pl, 0xb0, 64, 127);
+    for (unsigned i = 0; i + 1 < channels_of_a_chip; ++i)
+        play(pl, 0x80, static_cast<std::uint8_t>(48 + i), 0);
+    loudest(pl, 4410);
+    CHECK(loudest(pl, 4410) < 0.001);
+
+    // On another MIDI channel, a note that fades out, and on a third one, at no
+    // volume, the note that comes after it.
+    play(pl, 0xc1, 1);
+    play(pl, 0x91, 72, 127);
+    CHECK(loudest(pl, 4410) > 0.01);
+    play(pl, 0x81, 72, 0);
+    const double before = loudest(pl, 4410);
+    CHECK(before > 0.01);
+    play(pl, 0xb2, 7, 0);
+    play(pl, 0x92, 60, 127);
+    loudest(pl, 1024);  // what was on its way out already
+    CHECK(loudest(pl, 4410) > before / 2);
+}
+
+// A note goes on for as long as its key is down, on every emulator of the build
+// but the low-level ones, which are a hundred times slower. By its end, what
+// counts up while a note sounds, such as the LFO of the OPN2 at its fastest here,
+// has gone round, in a type that may: the sanitizers see to that.
+ADLPLUG_TEST(a_held_note_goes_on)
+{
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    for (unsigned emulator = 0; emulator < names.size(); ++emulator) {
+        if (names[emulator].empty() || names[emulator].find("LLE") != std::string::npos)
+            continue;
+        Player pl;
+        pl.init(44100);
+        pl.set_emulator(emulator);
+        CHECK(pl.emulator() == emulator);
+        CHECK(pl.set_num_chips(1));
+        Bank_Ref bank;
+        pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+        Instrument ins = plain_tone(1);
+#if defined(ADLPLUG_OPL3)
+        pl.set_deep_tremolo(true);
+        pl.set_deep_vibrato(true);
+        for (unsigned op = 0; op < 4; ++op) {
+            ins.trem(op, true);
+            ins.vib(op, true);
+        }
+#elif defined(ADLPLUG_OPN2)
+        pl.set_lfo_enabled(true);
+        pl.set_lfo_frequency(7);
+        ins.ams(1);
+        ins.fms(3);
+        for (unsigned op = 0; op < 4; ++op)
+            ins.am(op, true);
+#endif
+        pl.ensure_set_instrument(bank, 0, ins);
+
+        // Half a second is longer than any turn of an LFO.
+        play(pl, 0x90, 84, 127);
+        const double first = loudest(pl, 22050);
+        loudest(pl, 88200);
+        const double last = loudest(pl, 22050);
+        CHECK(first > 0.01 && last > 0.9 * first && last < 1.1 * first);
+        if (!(first > 0.01 && last > 0.9 * first && last < 1.1 * first))
+            std::fprintf(stderr, "%s: %f at first, %f at last\n", names[emulator].c_str(), first, last);
+    }
+}
+
+// The same on the low-level emulators, which are given the highest key at fifteen
+// times its frequency instead: the phase of its operators goes round as many
+// times in a third of a second as that of other notes in many.
+ADLPLUG_TEST(a_high_note_of_the_low_level_emulators_goes_on)
+{
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    for (unsigned emulator = 0; emulator < names.size(); ++emulator) {
+        if (names[emulator].find("LLE") == std::string::npos)
+            continue;
+        Player pl;
+        pl.init(44100);
+        pl.set_emulator(emulator);
+        CHECK(pl.emulator() == emulator);
+        CHECK(pl.set_num_chips(1));
+        Bank_Ref bank;
+        pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+        pl.ensure_set_instrument(bank, 0, plain_tone(15));
+        play(pl, 0x90, 112, 127);
+        const double first = loudest(pl, 4410);
+        loudest(pl, 4410);
+        const double last = loudest(pl, 4410);
+        CHECK(first > 0.01 && last > 0.9 * first && last < 1.1 * first);
+        if (!(first > 0.01 && last > 0.9 * first && last < 1.1 * first))
+            std::fprintf(stderr, "%s: %f at first, %f at last\n", names[emulator].c_str(), first, last);
+    }
+}
+
+namespace {
+
 // How loud a note of 440 Hz is, held after as many others as said that were
 // keyed on and off on one chip with no sample asked for.
 double last_note_after(unsigned emulator, int notes)
@@ -308,6 +498,28 @@ double last_note_after(unsigned emulator, int notes)
 }
 
 }  // namespace
+
+// A host may say any rate, and every emulator is told it. The low-level ones of
+// the OPL scaled it in an int, which holds no more than two megahertz so: the
+// sanitizers see to this one.
+ADLPLUG_TEST(every_emulator_takes_a_high_rate)
+{
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    for (const unsigned rate : {192000u, 4000000u, 2147483647u}) {
+        for (unsigned emulator = 0; emulator < names.size(); ++emulator) {
+            if (names[emulator].empty())
+                continue;
+            Player pl;
+            pl.init(rate);
+            pl.set_emulator(emulator);
+            CHECK(pl.emulator() == emulator);
+            CHECK(pl.set_num_chips(1));
+            std::vector<double> left(64), right(64);
+            pl.generate(left.data(), right.data(), 64, 1);
+            CHECK(std::all_of(left.begin(), left.end(), [](double x) { return std::isfinite(x); }));
+        }
+    }
+}
 
 // More register writes at once than an emulator's queue holds go to the chip in
 // their order all the same, on every emulator of the build: the last note
