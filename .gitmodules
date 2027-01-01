@@ -28,3 +28,6 @@
 [submodule "thirdparty/MediaPerch"]
 	path = thirdparty/MediaPerch
 	url = https://github.com/yumakakei/MediaPerch.git
+[submodule "thirdparty/ymfm"]
+	path = thirdparty/ymfm
+	url = https://github.com/aaronsgiles/ymfm.git
