@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+// SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // This file is part of ADLplug-Next. The SPDX lines name its copyright holder
@@ -24,8 +24,10 @@
 #endif
 #include "JuceHeader.h"
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
 #include <string>
@@ -188,4 +190,109 @@ ADLPLUG_TEST(rhythm_mode_drums_are_panned)
     NukedOPL3 nuked;
     check_rhythm_panning(nuked);
 #endif
+}
+
+namespace {
+
+// Has the Java emulator hold a key: a sine at `multiple` times the frequency of
+// the key and at its full level, with the tremolo or without. False when the
+// build has no such emulator.
+bool hold_on_java(Player &pl, std::uint8_t key, int multiple, bool tremolo)
+{
+    const std::vector<std::string> names = Player::enumerate_emulators();
+    unsigned emulator = 0;
+    while (emulator < names.size() && names[emulator].find("Java") == std::string::npos)
+        ++emulator;
+    if (emulator == names.size())
+        return false;
+
+    Instrument ins;
+    ins.blank(false);
+    ins.delay_on_ms = 40000;
+    ins.delay_off_ms = 10;
+    ins.con12(true);
+    for (unsigned op = 0; op < 4; ++op) {
+        ins.attack(op, 0);  // the knobs turn the way of the sound
+        ins.decay(op, 15);
+        ins.sustain(op, 15);
+        ins.release(op, 0);
+        ins.level(op, 63);
+        ins.fmul(op, multiple);
+        ins.sus(op, true);
+        ins.trem(op, tremolo);
+    }
+
+    pl.init(44100);
+    pl.set_emulator(emulator);
+    CHECK(pl.emulator() == emulator);
+    CHECK(pl.set_num_chips(1));
+    Bank_Ref bank;
+    pl.ensure_get_bank(Bank_Id(0, 0, false), Player::Bank_Create, bank);
+    pl.ensure_set_instrument(bank, 0, ins);
+
+    const std::uint8_t volume[3] {0xb0, 7, 127};
+    const std::uint8_t expression[3] {0xb0, 11, 127};
+    const std::uint8_t note_on[3] {0x90, key, 127};
+    pl.play_midi(volume, 3);
+    pl.play_midi(expression, 3);
+    pl.play_midi(note_on, 3);
+    return true;
+}
+
+// The next `frames` samples of the left channel.
+std::vector<double> next_samples(Player &pl, unsigned frames)
+{
+    std::vector<double> left(frames), right(frames);
+    for (unsigned at = 0; at < frames; at += 512)
+        pl.generate(&left[at], &right[at], std::min(512u, frames - at), 1);
+    return left;
+}
+
+double peak(const std::vector<double> &samples)
+{
+    double most = 0;
+    for (const double x : samples)
+        most = std::max(most, std::fabs(x));
+    return most;
+}
+
+}  // namespace
+
+// The Java emulator counts the phase of a note for as long as the note is held,
+// and the operator fell silent when an int no longer held it: after some minutes
+// of an ordinary note, and after 25 seconds of the highest key at fifteen times
+// its frequency.
+ADLPLUG_TEST(a_note_of_the_java_emulator_goes_on)
+{
+    Player pl;
+    if (!hold_on_java(pl, 112, 15, false))
+        return;
+    const double first = peak(next_samples(pl, 22050));
+    for (int second = 0; second < 30; ++second)
+        next_samples(pl, 44100);
+    const double last = peak(next_samples(pl, 22050));
+    CHECK(first > 0.01 && last > 0.9 * first);
+    if (!(first > 0.01 && last > 0.9 * first))
+        std::fprintf(stderr, "%f at first, %f at last\n", first, last);
+}
+
+// The top of a tremolo was a place before the table of levels in the Java
+// emulator, so that a note at its full level lost one sample there.
+ADLPLUG_TEST(a_tremolo_of_the_java_emulator_is_smooth)
+{
+    Player pl;
+    if (!hold_on_java(pl, 60, 1, true))
+        return;
+    next_samples(pl, 4410);
+
+    // Two seconds, which are seven turns of the tremolo. A sample of this tone is
+    // never far from the line between the two beside it, but for a lost one.
+    const std::vector<double> samples = next_samples(pl, 88200);
+    double worst = 0;
+    for (std::size_t i = 2; i < samples.size(); ++i)
+        worst = std::max(worst, std::fabs(samples[i] - 2 * samples[i - 1] + samples[i - 2]));
+    const double top = peak(samples);
+    CHECK(top > 0.01 && worst < top / 5);
+    if (!(top > 0.01 && worst < top / 5))
+        std::fprintf(stderr, "%f off the line at the worst, with a peak of %f\n", worst, top);
 }
