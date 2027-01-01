@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2018-2021 Jean Pierre Cimalando
-SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 SPDX-License-Identifier: BSL-1.0 AND GPL-3.0-or-later
 
 このファイルは README.md の日本語版です．README.md は ADLplug から来たファイルを ADLplug-Next のために改めたものです．ADLplug は README.md に独自の表示を付けておらず，README.md は ADLplug のライセンスである Boost Software License 1.0（LICENSES/BSL-1.0.txt）の下にありました．SPDX の行は，著作権者とライセンスを REUSE 仕様の機械可読な形式で示しています．ADLplug の部分は Boost Software License 1.0 の下に，ADLplug-Next による変更は GNU General Public License バージョン 3 またはそれ以降のバージョン（LICENSES/GPL-3.0-or-later.txt）の下にあります．
@@ -77,6 +77,7 @@ ADLplug-Next と OPNplug-Next は，ADLplug や OPNplug とは別のプラグイ
 - [リリース](https://github.com/yumakakei/ADLplug-Next/releases): ADLplug-Next と OPNplug-Next のビルドの配布ページです．[Nightly](https://github.com/yumakakei/ADLplug-Next/releases/tag/nightly) プレリリースも，ここから入手できます．
 - [ユーザーガイド](docs/manual/ja/manual.md)（[英語](docs/manual/en/manual.md)）: ADLplug-Next と OPNplug-Next の使い方を説明しています．
 - [Issues](https://github.com/yumakakei/ADLplug-Next/issues): 不具合の報告や，改善の提案を受け付けています．
+- [セキュリティポリシー](SECURITY.ja.md): 脆弱性の報告方法です．脆弱性は，Issue ではなく，非公開で報告してください．
 - [貢献の手引き](CONTRIBUTING.ja.md) と [行動規範](CODE_OF_CONDUCT.ja.md): 不具合の報告やプルリクエストについて，このプロジェクトがお願いしていることと，参加するすべての人に守っていただくことです．
 - バンクエディタ（音色バンクを作ったり編集したりするソフト）: ADLplug-Next 向けの [OPL3 Bank Editor](https://github.com/Wohlstand/OPL3BankEditor) と，OPNplug-Next 向けの [OPN2 Bank Editor](https://github.com/Wohlstand/OPN2BankEditor)
 - アップストリーム（ADLplug-Next のもとになったソフトや，土台にしているライブラリ）:

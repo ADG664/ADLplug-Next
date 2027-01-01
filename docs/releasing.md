@@ -125,6 +125,7 @@ The title and the text can still be edited after publishing. To change anything 
 ## 7. After the release
 
 - Post an announcement in [Discussions](https://github.com/yumakakei/ADLplug-Next/discussions/categories/announcements), in English and Japanese.
+- If the release fixes vulnerabilities, publish their security advisories (see the [security policy](../SECURITY.md)).
 - On the branch, set `ADLplug_VERSION_RELEASE` to the next odd number, `2.4.1`, in the next commit.
 - Bring what was fixed on the branch to `main`:
 

@@ -27,7 +27,7 @@ Look through the existing issues first. A report helps most when it gives:
 - what you did, what you expected, and what happened instead;
 - the project, bank or instrument file involved, when it can be shared.
 
-A fault that could be exploited, such as a file that makes the plugin crash or read memory it should not, is reported privately rather than in an issue: by email to Yuma Kakei at yumasansansan@gmail.com, encrypted if need be with the OpenPGP key whose fingerprint is `6BA5 7BD3 DF9F A0AC 0975 B1FB A87C 68D2 712A E478`, from [yumakakei.jp](https://yumakakei.jp/.well-known/pgp-key.txt), [keys.openpgp.org](https://keys.openpgp.org/search?q=6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478) or [keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?search=0x6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478&fingerprint=on&op=index). [Keyoxide](https://keyoxide.org/6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478) shows whose key it is: it checks the website and the accounts that the key names as its owner's, yumakakei.jp and the GitHub account yumakakei among them.
+A fault that could be exploited, such as one that lets a file crash the plugin or make it read memory that it should not, is reported privately rather than in an issue, as the [security policy](SECURITY.md) says.
 
 ## Pull requests
 

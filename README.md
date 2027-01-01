@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2018-2021 Jean Pierre Cimalando
-SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 SPDX-License-Identifier: BSL-1.0 AND GPL-3.0-or-later
 
 This file comes from ADLplug and was modified for ADLplug-Next. ADLplug gave it no notice of its own; it was under ADLplug's license, the Boost Software License 1.0 (LICENSES/BSL-1.0.txt). The SPDX lines name the copyright holders and licenses in the machine-readable form of the REUSE specification: ADLplug's part is under the Boost Software License 1.0, and ADLplug-Next's changes are under the GNU General Public License, version 3 or any later version (LICENSES/GPL-3.0-or-later.txt).
@@ -77,6 +77,7 @@ ADLplug-Next and OPNplug-Next are plugins separate from ADLplug and OPNplug. The
 - [Releases](https://github.com/yumakakei/ADLplug-Next/releases): the builds of ADLplug-Next and OPNplug-Next to download, among them the [Nightly](https://github.com/yumakakei/ADLplug-Next/releases/tag/nightly) pre-release
 - [User's guide](docs/manual/en/manual.md) ([Japanese](docs/manual/ja/manual.md)): how to use ADLplug-Next and OPNplug-Next
 - [Issues](https://github.com/yumakakei/ADLplug-Next/issues): to report a bug or suggest a change
+- [Security policy](SECURITY.md): how to report a vulnerability, which is done privately and not in an issue
 - [Contributing](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md): what the project asks of bug reports and pull requests, and of everyone who takes part
 - Bank editors (programs that make and edit instrument banks): [OPL3 Bank Editor](https://github.com/Wohlstand/OPL3BankEditor) for ADLplug-Next and [OPN2 Bank Editor](https://github.com/Wohlstand/OPN2BankEditor) for OPNplug-Next
 - Upstream (the projects that ADLplug-Next comes from and builds on):

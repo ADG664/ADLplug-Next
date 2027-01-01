@@ -125,6 +125,7 @@ gh api "repos/$repo/immutable-releases" --jq .enabled
 ## 7. リリースの後
 
 - [Discussions](https://github.com/yumakakei/ADLplug-Next/discussions/categories/announcements) に，英語と日本語でお知らせを投稿します．
+- リリースで脆弱性を直したときは，そのセキュリティアドバイザリーを公開します（[セキュリティポリシー](../SECURITY.ja.md) を参照）．
 - ブランチでは，次のコミットで `ADLplug_VERSION_RELEASE` を次の奇数の `2.4.1` にします．
 - ブランチで直したものを `main` に取り込みます．
 
