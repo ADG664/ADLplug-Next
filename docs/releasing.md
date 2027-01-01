@@ -139,3 +139,5 @@ This also brings the branch's `ADLplug_VERSION_RELEASE` to `main`, without a con
 ## Patch releases
 
 2.4.2 is made from the same branch, `2.4`. The last number of a release is always even. Bring the fixes from `main` with `git cherry-pick`, write `docs/release-notes/2.4.2.md` and the change log, set `ADLplug_VERSION_RELEASE` to `2.4.2`, and go on from step 3.
+
+When everything that is new on `main` belongs in the release, `git merge --ff-only main` on the branch takes the place of the cherry-picks. This works as long as `main` has every commit of the branch, as it does after step 7.

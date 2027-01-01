@@ -139,3 +139,5 @@ git merge --no-ff --no-commit "$branch"
 ## パッチリリース
 
 2.4.2 は，同じブランチ `2.4` から出します．リリースの最後の数は，いつも偶数です．`main` で直したものを `git cherry-pick` で取り込み，`docs/release-notes/2.4.2.md` と変更履歴を書き，`ADLplug_VERSION_RELEASE` を `2.4.2` にして，手順 3 から進めます．
+
+`main` に新しく入ったものをすべてリリースに含めるときは，cherry-pick の代わりに，ブランチで `git merge --ff-only main` を実行します．これは，手順 7 の後のように，ブランチのコミットがすべて `main` に入っている場合に使えます．
