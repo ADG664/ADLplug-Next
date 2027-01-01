@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+# SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # This file is part of ADLplug-Next. The SPDX lines name its copyright holder
@@ -63,8 +63,9 @@
 #    passed its last run, the publish job checks that every archive, installer
 #    and package is there and replaces the pre-release "Nightly" with the
 #    archive of each system, the installers, the packages, the PKGBUILDs, an
-#    archive of the sources with the submodules (ci/source-archive.sh) and
-#    SHA256SUMS, and moves the tag nightly to the commit (ci/publish.sh);
+#    archive of the sources with the submodules (ci/source-archive.sh),
+#    SHA256SUMS and SHA512SUMS, and moves the tag nightly to the commit
+#    (ci/publish.sh);
 #  - for a tag, when every job of the run has passed, the release job checks
 #    that the tag names the version of its commit, which a release branch holds
 #    in cmake/Version.cmake, and makes a draft of the release from the same

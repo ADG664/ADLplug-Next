@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 SPDX-License-Identifier: GPL-3.0-or-later
 
 This file is part of ADLplug-Next. The SPDX lines name its copyright holder and its license, in the machine-readable form of the REUSE specification: the GNU General Public License, version 3 or any later version (LICENSES/GPL-3.0-or-later.txt).
@@ -27,7 +27,7 @@ Look through the existing issues first. A report helps most when it gives:
 - what you did, what you expected, and what happened instead;
 - the project, bank or instrument file involved, when it can be shared.
 
-A fault that could be exploited, such as a file that makes the plugin crash or read memory it should not, is reported privately rather than in an issue: by email to Yuma Kakei at yumasansansan@gmail.com, encrypted if need be with the OpenPGP key whose fingerprint is `6BA5 7BD3 DF9F A0AC 0975 B1FB A87C 68D2 712A E478`, from [yumakakei.jp](https://yumakakei.jp/.well-known/pgp-key.txt), [keys.openpgp.org](https://keys.openpgp.org/search?q=6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478) or [keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?search=0x6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478&fingerprint=on&op=index).
+A fault that could be exploited, such as a file that makes the plugin crash or read memory it should not, is reported privately rather than in an issue: by email to Yuma Kakei at yumasansansan@gmail.com, encrypted if need be with the OpenPGP key whose fingerprint is `6BA5 7BD3 DF9F A0AC 0975 B1FB A87C 68D2 712A E478`, from [yumakakei.jp](https://yumakakei.jp/.well-known/pgp-key.txt), [keys.openpgp.org](https://keys.openpgp.org/search?q=6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478) or [keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?search=0x6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478&fingerprint=on&op=index). [Keyoxide](https://keyoxide.org/6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478) shows whose key it is: it checks the website and the accounts that the key names as its owner's, yumakakei.jp and the GitHub account yumakakei among them.
 
 ## Pull requests
 

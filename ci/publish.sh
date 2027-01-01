@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+# SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # This file is part of ADLplug-Next. The SPDX lines name its copyright holder
@@ -43,15 +43,16 @@
 # ADLplug-Next-<version>-macos-arm64.pkg), the deb and rpm packages of
 # ci/package.sh and ci/package-rpm.sh, and an archive of the sources with the
 # submodules, ADLplug-Next-<version>-source.tar.xz (ci/source-archive.sh), the
-# archives go into <assets>, which SHA256SUMS lists. The notes, written to
-# <notes>, give for the Nightly the version, the commit and the commits since
-# the tag nightly, and for a release the notes of
+# archives go into <assets>. SHA256SUMS and SHA512SUMS, beside them, list them
+# all with the SHA-256 and the SHA-512 of each, and do not list each other. The
+# notes, written to <notes>, give for the Nightly the version, the commit and
+# the commits since the tag nightly, and for a release the notes of
 # docs/release-notes/<version>.md (but for the comment at their top, which
 # names their license), the version and the commit;
-# then, for both, the files, how to check them (SHA256SUMS, the attestations
-# that the publish and release jobs make, and for a release SHA256SUMS.sig, which
-# the maintainer signs and adds by hand before publishing the draft), the
-# requirements and the cautions.
+# then, for both, the files, how to check them (the two lists, the attestations
+# that the publish and release jobs make, and for a release the signatures of
+# the lists, SHA256SUMS.sig and SHA512SUMS.sig, which the maintainer makes and
+# adds by hand before publishing the draft), the requirements and the cautions.
 #
 # release replaces the pre-release "Nightly" with those, with gh and the token of
 # the job. The new Nightly is made in full first, as a draft under a tag name of
@@ -170,7 +171,13 @@ assemble() {  # artifacts assets notes
   # The sources of the binaries, the submodules among them.
   bash "$(dirname "$0")/source-archive.sh" \
     "$assets/ADLplug-Next-$file_version-source.tar.xz" "ADLplug-Next-$file_version"
-  (cd "$assets" && sha256sum -- * > SHA256SUMS)
+  (
+    cd "$assets"
+    # The names are taken before either list is there to be among them.
+    files=(*)
+    sha256sum -- "${files[@]}" > SHA256SUMS
+    sha512sum -- "${files[@]}" > SHA512SUMS
+  )
 
   local previous
   {
@@ -212,17 +219,17 @@ assemble() {  # artifacts assets notes
 - `*-windows-x86_64-avx512.zip`, `*-linux-x86_64-avx512.tar.xz`, `*_amd64v4.deb`, `*.x86_64_v4.rpm`: the same, for processors with AVX-512.
 - `*-archlinux.tar.xz`: the PKGBUILDs of the packages for Arch Linux, `adlplug-next-bin` and `opnplug-next-bin`; `makepkg -si` in the directory of either downloads the deb packages, and makes and installs its package, of the build for AVX-512 or for AVX2 as the processor has.
 - `*-source.tar.xz`: the sources these were built from, the submodules included, as their commits have them; CMake applies the patches of `patches/` when it configures them.
-- `SHA256SUMS`: the SHA-256 of every file.
+- `SHA256SUMS`, `SHA512SUMS`: the SHA-256 and the SHA-512 of each file above.
 
 Each archive and package has the licenses of the binaries, and each plugin the terms of its instrument banks.
 
 ## Checking the files
 
 EOF
-    echo "- \`sha256sum -c --ignore-missing SHA256SUMS\` checks the files you downloaded against SHA256SUMS."
+    echo "- On Linux and macOS, \`sha256sum -c --ignore-missing SHA256SUMS\` checks the files you downloaded against SHA256SUMS, and \`sha512sum -c --ignore-missing SHA512SUMS\` against SHA512SUMS; either is enough. On Windows, \`(Get-FileHash <file>).Hash\` in PowerShell shows the SHA-256 of a file, and \`(Get-FileHash <file> -Algorithm SHA512).Hash\` its SHA-512, in capitals, to compare with the line of the file in the list."
     echo "- \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\` checks that the file was built by the CI of this repository; the attestation names the commit and the run."
     if [ -n "$release_notes" ]; then
-      echo "- \`SHA256SUMS.sig\` is SHA256SUMS signed by Yuma Kakei with the OpenPGP key \`6BA5 7BD3 DF9F A0AC 0975 B1FB A87C 68D2 712A E478\`, from [yumakakei.jp](https://yumakakei.jp/.well-known/pgp-key.txt), [keys.openpgp.org](https://keys.openpgp.org/search?q=6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478) or [keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?search=0x6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478&fingerprint=on&op=index). With the key imported, \`gpg --verify SHA256SUMS.sig SHA256SUMS\` checks it."
+      echo "- \`SHA256SUMS.sig\` and \`SHA512SUMS.sig\` are the signatures of the two lists, made by Yuma Kakei with the OpenPGP key \`6BA5 7BD3 DF9F A0AC 0975 B1FB A87C 68D2 712A E478\`, from [yumakakei.jp](https://yumakakei.jp/.well-known/pgp-key.txt), [keys.openpgp.org](https://keys.openpgp.org/search?q=6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478) or [keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?search=0x6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478&fingerprint=on&op=index). With the key imported, \`gpg --verify SHA256SUMS.sig SHA256SUMS\` checks the one, and \`gpg --verify SHA512SUMS.sig SHA512SUMS\` the other. [Keyoxide](https://keyoxide.org/6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478) shows whose key it is: it checks the website and the accounts that the key names as its owner's, yumakakei.jp and the GitHub account yumakakei among them."
     fi
     echo
     cat << 'EOF'
