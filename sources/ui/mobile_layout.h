@@ -61,8 +61,8 @@ public:
         }
         else {
             addAndMakeVisible(main_);
-            // Fills the screen, which is wider than the layout is: it is
-            // stretched sideways rather than left with empty margins.
+            // Fills the screen: the layout is about as wide as a phone, and what
+            // difference is left is stretched over.
             main_.setTransform(RectanglePlacement(RectanglePlacement::stretchToFit)
                 .getTransformToFit(main_.getLocalBounds().toFloat(), area.toFloat()));
         }
