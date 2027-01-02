@@ -43,7 +43,7 @@ AdlplugAudioProcessorEditor::AdlplugAudioProcessorEditor(AdlplugAudioProcessor &
     main_ = std::make_unique<Main_Component>(p, pb, *conf_);
     addAndMakeVisible(*main_);
 #if JUCE_ANDROID
-    mobile_ = std::make_unique<Mobile_Layout>(*main_);
+    mobile_ = std::make_unique<Mobile_Layout>(*main_, proc_);
     addAndMakeVisible(*mobile_);
 #endif
 

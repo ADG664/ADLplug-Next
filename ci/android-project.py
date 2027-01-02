@@ -111,6 +111,19 @@ def create_jucer(chip: str, project_dir: Path, version: str) -> Path:
     main_group = ET.SubElement(project, "MAINGROUP", {"id": "ADLNextMain", "name": plugin_name})
     add_file_group(main_group, "Plugin", project_sources(chip), project_dir)
 
+    icon = "ADLplug.png" if is_opl else "OPNplug.png"
+    ET.SubElement(
+        main_group,
+        "FILE",
+        {
+            "id": "appicon",
+            "name": icon,
+            "compile": "0",
+            "resource": "0",
+            "file": os.path.relpath(ROOT / "resources/application" / icon, project_dir).replace(os.sep, "/"),
+        },
+    )
+
     exporters = ET.SubElement(project, "EXPORTFORMATS")
     android = ET.SubElement(
         exporters,
@@ -120,6 +133,8 @@ def create_jucer(chip: str, project_dir: Path, version: str) -> Path:
             "androidMinimumSDK": "24",
             "androidTargetSDK": "35",
             "androidScreenOrientation": "landscape",
+            "smallIcon": "appicon",
+            "bigIcon": "appicon",
             "microphonePermissionNeeded": "0",
             "androidInternetNeeded": "0",
             "androidReadMediaAudioPermission": "0",

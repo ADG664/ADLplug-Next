@@ -406,6 +406,15 @@ void AdlplugAudioProcessor::process(double *outputs[], unsigned nframes, unsigne
     vu_monitor_[0] = lvu;
     vu_monitor_[1] = rvu;
 
+#if JUCE_ANDROID
+    std::size_t scope_position = scope_position_.load(std::memory_order_relaxed);
+    for (unsigned i = 0; i < nframes; ++i) {
+        scope_[scope_position].store(static_cast<float>(0.5 * (left[i] + right[i])), std::memory_order_relaxed);
+        scope_position = (scope_position + 1) % scope_size;
+    }
+    scope_position_.store(scope_position, std::memory_order_relaxed);
+#endif
+
     lv_current_[0].store(lv_current[0], std::memory_order_relaxed);
     lv_current_[1].store(lv_current[1], std::memory_order_relaxed);
 

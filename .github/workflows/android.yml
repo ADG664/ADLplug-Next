@@ -46,6 +46,14 @@ jobs:
       - name: Set up the headless display
         run: sudo apt-get install -y -qq xvfb libcurl4-openssl-dev
 
+      # One signing key from build to build, so that a new APK installs over the
+      # last one and keeps its settings. The build makes it if there is none.
+      - name: Keep the debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore
+
       - name: Build APKs
         run: bash ci/android-build.sh
 

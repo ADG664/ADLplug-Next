@@ -799,6 +799,10 @@ Main_Component::Main_Component (AdlplugAudioProcessor &proc, Parameter_Block &pb
             cb_volmodel->addItem(strings[i], i + 1);
     }
     cb_volmodel->setScrollWheelEnabled(true);
+#if JUCE_ANDROID
+    // The oscilloscope stands where this line of text does (mobile_layout.h).
+    label2->setVisible(false);
+#endif
     //[/Constructor]
 }
 

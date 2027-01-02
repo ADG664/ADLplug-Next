@@ -4,6 +4,7 @@
 #pragma once
 #include "JuceHeader.h"
 #include "ui/main_component.h"
+#include "ui/scope.h"
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
 // The settings of the audio and MIDI devices, over the whole screen, which may
@@ -51,10 +52,10 @@ private:
 // spans the screen. The main component keeps its own size and positions, and is
 // scaled and clipped to show all that is above its own keyboard. Its background
 // carries on to the edges of the screen.
-class Mobile_Layout : public Component {
+class Mobile_Layout : public Component, private Timer {
 public:
-    explicit Mobile_Layout(Main_Component &main)
-        : main_(main), keyboard_(main.keyboard_state(), MidiKeyboardComponent::horizontalKeyboard)
+    Mobile_Layout(Main_Component &main, const AdlplugAudioProcessor &proc)
+        : proc_(proc), main_(main), scope_(proc), keyboard_(main.keyboard_state(), MidiKeyboardComponent::horizontalKeyboard)
     {
         addAndMakeVisible(clip_);
         clip_.addAndMakeVisible(main_);
@@ -62,6 +63,9 @@ public:
         keyboard_.setLowestVisibleKey(48);
         btn_audio_.onClick = [this] { show_audio_settings(); };
         addAndMakeVisible(btn_audio_);
+        main_.addAndMakeVisible(scope_);
+        scope_.setBounds(264, 6, 192, 58);
+        startTimer(2000);
     }
 
     // The keyboard plays the part that is selected.
@@ -106,6 +110,26 @@ public:
     }
 
 private:
+    // Android ends an app without telling it to shut down, which is when the
+    // standalone would save: save as it goes instead. Reading the state holds
+    // up the sound for a moment, so only while there is none.
+    void timerCallback() override
+    {
+        if (proc_.vu_level(0) < 1e-4 && proc_.vu_level(1) < 1e-4)
+            save();
+    }
+
+    static void save()
+    {
+        StandalonePluginHolder *holder = StandalonePluginHolder::getInstance();
+        if (holder == nullptr)
+            return;
+        holder->savePluginState();
+        holder->saveAudioDeviceState();
+        if (auto *file = dynamic_cast<PropertiesFile *>(holder->settings.get()))
+            file->saveIfNeeded();
+    }
+
     void show_audio_settings()
     {
         StandalonePluginHolder *holder = StandalonePluginHolder::getInstance();
@@ -116,7 +140,9 @@ private:
         settings_->setBounds(getLocalBounds());
     }
 
+    const AdlplugAudioProcessor &proc_;
     Main_Component &main_;
+    Scope scope_;
     Component clip_;
     MidiKeyboardComponent keyboard_;
     TextButton btn_audio_ {"Audio"};

@@ -1,0 +1,66 @@
+// SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+#include "JuceHeader.h"
+#include "plugin_processor.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+// An oscilloscope of what the synthesizer puts out. It starts the trace where
+// the wave rises through zero, so that a held note stands still, and scales it
+// to its peak, down to a floor below which silence stays a flat line.
+class Scope : public Component, private Timer {
+public:
+    explicit Scope(const AdlplugAudioProcessor &proc) : proc_(proc)
+    {
+        setInterceptsMouseClicks(false, false);
+        startTimerHz(30);
+    }
+
+    void paint(Graphics &g) override
+    {
+        const Rectangle<float> area = getLocalBounds().toFloat();
+        g.setColour(Colour(0xff1b2428));
+        g.fillRoundedRectangle(area, 5.0f);
+        g.setColour(Colour(0xff8e989b));
+        g.drawRoundedRectangle(area.reduced(0.5f), 5.0f, 1.0f);
+
+        std::size_t start = 1;
+        while (start < samples_.size() - shown && !(samples_[start - 1] < 0.0f && samples_[start] >= 0.0f))
+            ++start;
+        if (start >= samples_.size() - shown)
+            start = samples_.size() - shown;
+
+        float peak = 0.05f;
+        for (std::size_t i = start; i < start + shown; ++i)
+            peak = std::max(peak, std::abs(samples_[i]));
+
+        Path path;
+        for (std::size_t i = 0; i < shown; ++i) {
+            const float x = area.getX() + 2.0f + (area.getWidth() - 4.0f) * static_cast<float>(i) / (shown - 1);
+            const float y = area.getCentreY() - 0.45f * area.getHeight() * samples_[start + i] / peak;
+            if (i == 0)
+                path.startNewSubPath(x, y);
+            else
+                path.lineTo(x, y);
+        }
+        g.setColour(Colour(0xff4dff6a));
+        g.strokePath(path, PathStrokeType(1.2f));
+    }
+
+private:
+    static constexpr std::size_t shown = 1024;
+
+    void timerCallback() override
+    {
+        proc_.read_scope(samples_);
+        repaint();
+    }
+
+    const AdlplugAudioProcessor &proc_;
+    std::array<float, AdlplugAudioProcessor::scope_size> samples_ {};
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Scope)
+};

@@ -644,6 +644,10 @@ Main_Component::Main_Component (AdlplugAudioProcessor &proc, Parameter_Block &pb
     for (int i = 0; i < chip_types.size(); ++i)
         cb_chip_type->addItem(chip_types[i], i + 1);
     cb_chip_type->setScrollWheelEnabled(true);
+#if JUCE_ANDROID
+    // The oscilloscope stands where this line of text does (mobile_layout.h).
+    label2->setVisible(false);
+#endif
     //[/Constructor]
 }
 

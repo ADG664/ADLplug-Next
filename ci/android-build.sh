@@ -112,6 +112,10 @@ for chip in OPL3 OPN2; do
   mkdir -p build/android-apk
   cp "$apk" "build/android-apk/$output.apk"
   unzip -t "build/android-apk/$output.apk" >/dev/null
+  if ! unzip -l "build/android-apk/$output.apk" | grep -q 'res/.*icon\.png'; then
+    echo "error: $output has no launcher icon" >&2
+    exit 1
+  fi
   # The last -O of a command is the one in effect: the debug build asks for -O0
   # first.
   python3 - "build/android-project/$output/Builds/Android/app/.cxx" <<'CHECK'

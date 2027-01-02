@@ -163,6 +163,16 @@ public:
         { return worker_.get(); }
 
     // Written by the audio thread, read by the editor.
+#if JUCE_ANDROID
+    // The latest output, both channels mixed, for the oscilloscope.
+    static constexpr std::size_t scope_size = 2048;
+    void read_scope(std::array<float, scope_size> &samples) const noexcept
+    {
+        const std::size_t oldest = scope_position_.load(std::memory_order_relaxed);
+        for (std::size_t i = 0; i < scope_size; ++i)
+            samples[i] = scope_[(oldest + i) % scope_size].load(std::memory_order_relaxed);
+    }
+#endif
     double vu_level(unsigned channel) const noexcept
         { return (channel < 2) ? lv_current_[channel].load(std::memory_order_relaxed) : 0.0; }
     double cpu_load() const noexcept
@@ -267,6 +277,10 @@ private:
 
     std::array<Dc_Filter, 2> dc_filter_;
     std::array<Vu_Monitor, 2> vu_monitor_;
+#if JUCE_ANDROID
+    std::array<std::atomic<float>, scope_size> scope_ {};
+    std::atomic<std::size_t> scope_position_ {0};
+#endif
     std::array<std::atomic<double>, 2> lv_current_ {};
     std::atomic<double> cpu_load_ {0.0};
 
