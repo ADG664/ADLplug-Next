@@ -103,7 +103,7 @@ for chip in OPL3 OPN2; do
     bash ./gradlew --no-daemon assembleDebug
   )
 
-  apk=$(find "build/android-project/$output/Builds/Android/app/build/outputs/apk/debug" \
+  apk=$(find "build/android-project/$output/Builds/Android/app/build/outputs/apk" \
     -type f -name '*.apk' -print -quit)
   if [[ -z "$apk" ]]; then
     echo "error: Gradle did not produce the $output APK" >&2
