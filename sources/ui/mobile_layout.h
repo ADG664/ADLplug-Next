@@ -61,13 +61,15 @@ public:
         }
         else {
             addAndMakeVisible(main_);
-            main_.setTransform(RectanglePlacement(RectanglePlacement::centred)
+            // Fills the screen, which is wider than the layout is: it is
+            // stretched sideways rather than left with empty margins.
+            main_.setTransform(RectanglePlacement(RectanglePlacement::stretchToFit)
                 .getTransformToFit(main_.getLocalBounds().toFloat(), area.toFloat()));
         }
     }
 
 private:
-    static constexpr int tab_width = 72;
+    static constexpr int tab_width = 56;
     Main_Component &main_;
     TextButton btn_play_ {"Play"};
     TextButton btn_edit_ {"Edit"};
