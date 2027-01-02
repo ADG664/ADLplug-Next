@@ -56,6 +56,7 @@ private:
 
     juce::AudioProcessorValueTreeState parameters_;
     std::atomic<float> *volume_ = nullptr;
+    std::atomic<float> *core_model_ = nullptr;
     std::unique_ptr<adlplug::opm::Player> player_;
     Chip_Resampler resampler_;
     std::array<std::vector<double>, 2> scratch_;

@@ -94,7 +94,7 @@ option(ADLplug_WERROR "Treat warnings in ADLplug's own sources as errors" ON)
 option(ADLplug_BUILD_TOOLS "Build developer tools (tools/render: offline VST3 renderer; tools/corecmp, for OPL3: the emulator cores against the low-level one)" OFF)
 option(ADLplug_BUILD_TESTS "Build the tests and register them with CTest (render tests need ADLplug_BUILD_TOOLS)" OFF)
 option(ADLplug_BUILD_FUZZERS "Build the fuzz targets with libFuzzer (fuzz/; meant for the address and undefined sanitizers)" OFF)
-option(ADLplug_BUILD_OPM_PLUGIN "Build the standalone YM2151 OPMplug-Next plugin" OFF)
+option(ADLplug_BUILD_OPM_PLUGIN "Build the experimental OPMplug-Next plugin" OFF)
 # libFuzzer runs on Ubuntu. On Windows it cannot be linked at all: the
 # libFuzzer that LLVM builds for Windows uses the static C runtime, and
 # ADLplug-Next the dynamic one, and the two cannot go into one program.

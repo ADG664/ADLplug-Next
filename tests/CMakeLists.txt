@@ -80,6 +80,10 @@ if(ADLplug_BUILD_TESTS)
     COMMAND ADLplug_opm_core_test opm_player_all_sound_off_resets_the_chip)
   add_test(NAME unit.opm_player_bounds_notes_to_the_chip_range
     COMMAND ADLplug_opm_core_test opm_player_bounds_notes_to_the_chip_range)
+  add_test(NAME unit.opm_ymfm_and_nuked_support_opm_and_opp
+    COMMAND ADLplug_opm_core_test opm_ymfm_and_nuked_support_opm_and_opp)
+  add_test(NAME unit.opm_nuked_write_queue_overflow_is_reported
+    COMMAND ADLplug_opm_core_test opm_nuked_write_queue_overflow_is_reported)
 endif()
 
 # The plugin's own sources under test, compiled again here against JUCE's core

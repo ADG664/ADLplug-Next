@@ -11,6 +11,26 @@
 namespace {
 
 constexpr const char *volume_parameter_id = "master_volume";
+constexpr const char *core_model_parameter_id = "core_model";
+
+struct CoreModel {
+    adlplug::opm::EmulatorCore emulator;
+    adlplug::opm::ChipModel model;
+};
+
+constexpr std::array<CoreModel, 4> core_models = {{
+    {adlplug::opm::EmulatorCore::ymfm, adlplug::opm::ChipModel::ym2151_opm},
+    {adlplug::opm::EmulatorCore::ymfm, adlplug::opm::ChipModel::ym2164_opp},
+    {adlplug::opm::EmulatorCore::nuked_opm, adlplug::opm::ChipModel::ym2151_opm},
+    {adlplug::opm::EmulatorCore::nuked_opm, adlplug::opm::ChipModel::ym2164_opp}
+}};
+
+std::size_t selected_core_model(const std::atomic<float> *parameter)
+{
+    const auto selected = static_cast<long>(std::lround(parameter->load(std::memory_order_relaxed)));
+    return static_cast<std::size_t>(std::clamp<long>(
+        selected, 0, static_cast<long>(core_models.size() - 1)));
+}
 
 } // namespace
 
@@ -20,6 +40,7 @@ OpmPluginProcessor::OpmPluginProcessor()
       parameters_(*this, nullptr, "OPMplug", create_parameter_layout())
 {
     volume_ = parameters_.getRawParameterValue(volume_parameter_id);
+    core_model_ = parameters_.getRawParameterValue(core_model_parameter_id);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout
@@ -29,6 +50,14 @@ OpmPluginProcessor::create_parameter_layout()
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID{volume_parameter_id, 1}, "Master Volume",
         juce::NormalisableRange<float>{0.0f, 1.0f}, 0.8f));
+    layout.add(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{core_model_parameter_id, 1}, "Core / Chip",
+        juce::StringArray{
+            "YMFM: YM2151 (OPM)",
+            "YMFM: YM2164 (OPP)",
+            "Nuked-OPM: YM2151 (OPM)",
+            "Nuked-OPM: YM2164 (OPP)"
+        }, 0));
     return layout;
 }
 
@@ -50,7 +79,9 @@ void OpmPluginProcessor::prepareToPlay(double sample_rate, int maximum_block_siz
     const std::uint32_t clock = resampled || host_rate == native_rate
         ? adlplug::opm::Core::default_master_clock
         : static_cast<std::uint32_t>(host_rate * 64u);
-    player_ = std::make_unique<adlplug::opm::Player>(clock);
+    const CoreModel selected = core_models[selected_core_model(core_model_)];
+    player_ = std::make_unique<adlplug::opm::Player>(
+        clock, selected.emulator, selected.model);
 }
 
 void OpmPluginProcessor::releaseResources()
@@ -77,6 +108,9 @@ void OpmPluginProcessor::process_audio(juce::AudioBuffer<Sample> &buffer,
         clear_audio(buffer, midi);
         return;
     }
+
+    const CoreModel selected = core_models[selected_core_model(core_model_)];
+    player_->select(selected.emulator, selected.model);
 
     auto *left = buffer.getWritePointer(0);
     auto *right = buffer.getWritePointer(1);
@@ -112,6 +146,8 @@ void OpmPluginProcessor::process_audio(juce::AudioBuffer<Sample> &buffer,
     }
     render(position, frames - position);
     midi.clear();
+    if (player_->consume_write_queue_overflow())
+        juce::Logger::writeToLog("OPMplug: Nuked-OPM register write queue overflowed");
 }
 
 template <class Sample>

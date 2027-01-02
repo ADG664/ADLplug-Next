@@ -40,6 +40,10 @@ jobs:
           cd build/adl-release
           ctest -R 'unit\.opm_' --output-on-failure
 
+      - name: Collect licenses
+        shell: bash
+        run: python ci/licenses.py build/adl-release build/adl-release/opm-licenses
+
       - name: Keep Windows artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -47,5 +51,6 @@ jobs:
           path: |
             build/adl-release/OPMplug_artefacts/Release/VST3/
             build/adl-release/OPMplug_artefacts/Release/Standalone/
+            build/adl-release/opm-licenses/
           if-no-files-found: error
           retention-days: 14

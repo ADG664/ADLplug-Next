@@ -16,6 +16,18 @@ constexpr std::array<std::uint8_t, 4> operator_offsets = {0, 8, 16, 24};
 
 } // namespace
 
+void Player::select(EmulatorCore emulator, ChipModel model)
+{
+    if (emulator_ == emulator && model_ == model)
+        return;
+
+    emulator_ = emulator;
+    model_ = model;
+    core_.select(emulator, model);
+    voices_.fill({});
+    age_ = 0;
+}
+
 void Player::reset()
 {
     core_.reset();

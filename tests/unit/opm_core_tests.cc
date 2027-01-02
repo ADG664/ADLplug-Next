@@ -101,6 +101,36 @@ ADLPLUG_TEST(opm_core_double_output_is_normalized_integer_output)
     }
 }
 
+ADLPLUG_TEST(opm_ymfm_and_nuked_support_opm_and_opp)
+{
+    for (const auto emulator : {adlplug::opm::EmulatorCore::ymfm,
+                                adlplug::opm::EmulatorCore::nuked_opm}) {
+        for (const auto model : {adlplug::opm::ChipModel::ym2151_opm,
+                                 adlplug::opm::ChipModel::ym2164_opp}) {
+            adlplug::opm::Core core(adlplug::opm::Core::default_master_clock,
+                                    emulator, model);
+            CHECK(core.native_sample_rate() > 50000u);
+            write_instrument(core);
+            core.write(0, 0x08);
+            core.write(1, 0x78);
+            CHECK(render_energy(core) > 0);
+        }
+    }
+}
+
+ADLPLUG_TEST(opm_nuked_write_queue_overflow_is_reported)
+{
+    adlplug::opm::Core core(adlplug::opm::Core::default_master_clock,
+                            adlplug::opm::EmulatorCore::nuked_opm);
+    for (std::size_t i = 0; i < 4097; ++i) {
+        core.write(0, static_cast<std::uint8_t>(i));
+        core.write(1, static_cast<std::uint8_t>(i));
+    }
+
+    CHECK(core.consume_write_queue_overflow());
+    CHECK(!core.consume_write_queue_overflow());
+}
+
 ADLPLUG_TEST(opm_player_plays_and_releases_midi_notes)
 {
     adlplug::opm::Player player;

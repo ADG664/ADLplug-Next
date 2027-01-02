@@ -15,15 +15,22 @@ class Player {
 public:
     static constexpr std::size_t voices = 8;
 
-    explicit Player(std::uint32_t master_clock = Core::default_master_clock)
-        : core_(master_clock) {}
+    explicit Player(std::uint32_t master_clock = Core::default_master_clock,
+                    EmulatorCore emulator = EmulatorCore::ymfm,
+                    ChipModel model = ChipModel::ym2151_opm)
+        : core_(master_clock, emulator, model),
+          emulator_(emulator),
+          model_(model) {}
 
+    void select(EmulatorCore emulator, ChipModel model);
     void reset();
     void play_midi(const std::uint8_t *message, std::size_t size);
     void generate(std::int32_t *left, std::int32_t *right, std::size_t frames);
     void generate(double *left, double *right, std::size_t frames);
     [[nodiscard]] std::uint32_t native_sample_rate() const
         { return core_.native_sample_rate(); }
+    [[nodiscard]] bool consume_write_queue_overflow()
+        { return core_.consume_write_queue_overflow(); }
 
 private:
     struct Voice {
@@ -41,6 +48,8 @@ private:
     void key_off(std::size_t voice);
 
     Core core_;
+    EmulatorCore emulator_;
+    ChipModel model_;
     std::array<Voice, voices> voices_{};
     std::uint64_t age_ = 0;
 };

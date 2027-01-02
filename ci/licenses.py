@@ -25,11 +25,15 @@ import sys
 from pathlib import Path
 
 # The targets whose binaries are distributed; a configuration builds some.
-TARGETS = ["ADLplug_VST3", "ADLplug_LV2", "ADLplug_AU", "ADLplug_AAX", "ADLplug_Standalone"]
+TARGETS = [
+    "ADLplug_VST3", "ADLplug_LV2", "ADLplug_AU", "ADLplug_AAX", "ADLplug_Standalone",
+    "OPMplug_VST3", "OPMplug_LV2", "OPMplug_AU", "OPMplug_AAX", "OPMplug_Standalone",
+]
 LICENSE_FILE = re.compile(r"^(LICEN[CS]E|COPYING)([-._].*)?$", re.IGNORECASE)
 
 README = """\
-The licenses that go with these binaries of ADLplug-Next and OPNplug-Next.
+The licenses that go with these binaries of ADLplug-Next, OPNplug-Next, and
+OPMplug-Next.
 
 LICENSE
   The GNU General Public License, version 3, under which the binaries are

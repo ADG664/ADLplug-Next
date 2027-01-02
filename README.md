@@ -179,7 +179,7 @@ An option chooses whether ADLplug-Next or OPNplug-Next is built:
 - to build the OPL3 variant (ADLplug-Next), set the option `ADLplug_CHIP` to `OPL3`;
 - to build the OPN2 variant (OPNplug-Next), set the option `ADLplug_CHIP` to `OPN2`.
 
-The experimental YM2151 plugin can also be built alongside either one with `-DADLplug_BUILD_OPM_PLUGIN=ON`. It currently plays MIDI with a basic built-in voice; instrument banks and an editor are not implemented yet.
+The experimental OPMplug-Next plugin can also be built alongside either one with `-DADLplug_BUILD_OPM_PLUGIN=ON`. It currently plays MIDI with a basic built-in voice; instrument banks and an editor are not implemented yet. Its `Core / Chip` parameter selects between ymfm or Nuked-OPM and between YM2151 (OPM) or YM2164 (OPP). Nuked-OPM is distributed under the LGPL-2.1-or-later license.
 
 | Build option                    | Default                                | Description                                                                                   |
 | ------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -190,7 +190,7 @@ The experimental YM2151 plugin can also be built alongside either one with `-DAD
 | -DADLplug_Standalone=ON/OFF     | ON                                     | Build a standalone program                                                                    |
 | -DADLplug_ASIO=ON/OFF           | ON on Windows, OFF elsewhere           | Enable ASIO in the standalone (Windows only)                                                  |
 | -DADLplug_CHIP=OPL3/OPN2        | OPL3 (the opn-* presets set OPN2)      | Choose ADLplug-Next (OPL3) or OPNplug-Next (OPN2)                                             |
-| -DADLplug_BUILD_OPM_PLUGIN=ON/OFF | OFF                                  | Build the experimental OPMplug-Next YM2151 plugin alongside ADLplug-Next or OPNplug-Next     |
+| -DADLplug_BUILD_OPM_PLUGIN=ON/OFF | OFF                                  | Build the experimental OPMplug-Next plugin alongside ADLplug-Next or OPNplug-Next          |
 | -DADLplug_GREYZONE_BANKS=ON/OFF | OFF                                    | Include the banks of the grey zone (see below)                                                |
 | -DADLplug_ARCH=avx2/avx512/apple-m1/native | avx2 on x86-64, apple-m1 on Apple Silicon | Instruction set: avx2 (x86-64 CPUs with AVX2, the least this project builds for), avx512 (x86-64 CPUs with AVX-512, using all 512 bits of its width), apple-m1 (Apple M1 and later) or native (the CPU of the machine that builds it, and no other; all 512 bits too if that CPU has AVX-512) |
 | -DADLplug_PGO=ON/OFF            | ON                                     | Profile-guided optimisation of Release builds (see below)                                     |

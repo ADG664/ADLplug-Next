@@ -31,3 +31,9 @@
 [submodule "thirdparty/ymfm"]
 	path = thirdparty/ymfm
 	url = https://github.com/aaronsgiles/ymfm.git
+[submodule "thirdparty/Nuked-OPM"]
+	path = thirdparty/Nuked-OPM
+	url = https://github.com/nukeykt/Nuked-OPM.git
+[submodule "thirdparty/Nuked-OPM"]
+	path = thirdparty/Nuked-OPM
+	url = https://github.com/nukeykt/Nuked-OPM.git
