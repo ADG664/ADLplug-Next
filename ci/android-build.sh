@@ -38,7 +38,7 @@ set -o pipefail
   "platform-tools" \
   "platforms;android-35" \
   "build-tools;35.0.0" \
-  "ndk;28.1.13356709" \
+  "ndk;29.0.14206865" \
   "cmake;3.22.1"
 
 for chip in adl opn; do

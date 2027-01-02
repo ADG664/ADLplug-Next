@@ -180,6 +180,16 @@ def append_android_cmake(project_dir: Path, chip: str, bank_dir: Path) -> None:
     cmake_file.write_text(contents)
 
 
+def use_newer_ndk(project_dir: Path) -> None:
+    # Projucer hardcodes NDK r28, whose Clang 19 has no --embed-dir and whose
+    # libc++ has no floating-point std::from_chars.
+    gradle_file = project_dir / "Builds/Android/app/build.gradle"
+    contents = gradle_file.read_text()
+    if "28.1.13356709" not in contents:
+        raise ValueError(f"the NDK version to replace is not in {gradle_file}")
+    gradle_file.write_text(contents.replace("28.1.13356709", "29.0.14206865"))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--chip", choices=("OPL3", "OPN2"), required=True)
@@ -195,6 +205,7 @@ def main() -> None:
     project_file = create_jucer(args.chip, args.output_dir, version_lines[0])
     subprocess.run([str(args.projucer), "--resave", str(project_file)], check=True)
     append_android_cmake(args.output_dir, args.chip, args.banks_dir)
+    use_newer_ndk(args.output_dir)
 
 
 if __name__ == "__main__":
