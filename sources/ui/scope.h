@@ -46,7 +46,12 @@ public:
             else
                 path.lineTo(x, y);
         }
-        g.setColour(Colour(0xff4dff6a));
+        // The colour of the level bars beside it at the tip, for the louder
+        // channel: they run from a hue of 210 degrees through 240 backwards,
+        // from blue through green and yellow to red (vu_meter.cc).
+        const float level = static_cast<float>(
+            jlimit(0.0, 1.0, std::max(proc_.vu_level(0), proc_.vu_level(1))));
+        g.setColour(Colour::fromHSV((210.0f - 240.0f * level) / 360.0f, 0.75f, 0.75f, 1.0f));
         g.strokePath(path, PathStrokeType(1.2f));
     }
 

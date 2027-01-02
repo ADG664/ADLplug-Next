@@ -64,7 +64,8 @@ public:
         btn_audio_.onClick = [this] { show_audio_settings(); };
         addAndMakeVisible(btn_audio_);
         main_.addAndMakeVisible(scope_);
-        scope_.setBounds(264, 6, 192, 58);
+        // As wide as the box of the part below it.
+        scope_.setBounds(300, 6, 146, 60);
         startTimer(2000);
     }
 
