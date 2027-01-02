@@ -119,6 +119,7 @@ def create_jucer(chip: str, project_dir: Path, version: str) -> Path:
             "targetFolder": "Builds/Android",
             "androidMinimumSDK": "24",
             "androidTargetSDK": "35",
+            "androidScreenOrientation": "landscape",
             "microphonePermissionNeeded": "0",
             "androidInternetNeeded": "0",
             "androidReadMediaAudioPermission": "0",

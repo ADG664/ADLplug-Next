@@ -69,7 +69,14 @@ void AdlplugAudioProcessorEditor::paint(Graphics &g)
 
 void AdlplugAudioProcessorEditor::resized()
 {
+#if JUCE_ANDROID
+    // The window fills the screen, whatever its size, and the layout has fixed
+    // positions: scale it as a whole to fit.
+    main_->setTransform(RectanglePlacement(RectanglePlacement::centred)
+        .getTransformToFit(main_->getLocalBounds().toFloat(), getLocalBounds().toFloat()));
+#else
     main_->setBounds(getLocalBounds());
+#endif
 }
 
 void AdlplugAudioProcessorEditor::process_notifications()
