@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2018-2021 Jean Pierre Cimalando
-SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 SPDX-License-Identifier: BSL-1.0 AND GPL-3.0-or-later
 
 このファイルは README.md の日本語版です．README.md は ADLplug から来たファイルを ADLplug-Next のために改めたものです．ADLplug は README.md に独自の表示を付けておらず，README.md は ADLplug のライセンスである Boost Software License 1.0（LICENSES/BSL-1.0.txt）の下にありました．SPDX の行は，著作権者とライセンスを REUSE 仕様の機械可読な形式で示しています．ADLplug の部分は Boost Software License 1.0 の下に，ADLplug-Next による変更は GNU General Public License バージョン 3 またはそれ以降のバージョン（LICENSES/GPL-3.0-or-later.txt）の下にあります．
@@ -43,13 +43,13 @@ ADLplug-Next: Yuma Kakei（GitHub アカウント: [yumakakei](https://github.co
 
 `main` ブランチへの push では，さらに Release ビルドのパッケージ化，AVX-512 に対応した x86-64 CPU 向けの Release ビルド，Windows 向けと macOS 向けのインストーラーの作成，Arch Linux 向けの PKGBUILD（パッケージの作り方を書いたファイル）の作成，rpm パッケージのビルド，一部のエミュレータコア（音源チップを再現するプログラム）を除いたビルドも行います．すべてのジョブが成功すると，[Nightly](https://github.com/yumakakei/ADLplug-Next/releases/tag/nightly) プレリリース（正式リリース前の最新の開発版）が新しいものに置き換わります．Nightly には，インストーラーと，各システム向けのアーカイブと，Ubuntu 向け，RHEL・AlmaLinux・openSUSE 向けのパッケージと，Arch Linux 向けの PKGBUILD が含まれます（[インストール方法](#インストール方法) を参照）．
 
-最初の正式リリースは 2.2.0 になる予定で，それまでは 2.1.N というバージョンを付けています．N は，1.99.N という番号を付けていた最後のビルド（1.99.99）から数えた `main` ブランチのコミット数で，255 を超えると 2.3.N，2.5.N…と続きます．プラグインには，`2.1.N+YYYYMMDD.HHMM.git<hash>` のように，コミットの日時（UTC）とハッシュもあわせて表示されます．マイナーバージョン（真ん中の数）が奇数のものは，開発版を表します．最初のリリースを 2.0.0 にしないのは，LV2 のホスト（プラグインを読み込むソフト）が，マイナーバージョンが 0 のプラグインを実験的なものとして扱うためです．
+正式リリースのバージョンは，最初のリリースの 2.2.0 のように，マイナーバージョン（真ん中の数）と最後の数が偶数です．`main` ブランチのビルドは開発版で，マイナーバージョンが奇数になります．2.2.0 より前は 2.1.N，後は 2.3.N で，N は `main` ブランチのコミット数です．N が 255 を超えると，2.5.N のように次の奇数へ進みます．プラグインには，`2.3.N+YYYYMMDD.HHMM.git<hash>` のように，コミットの日時（UTC）とハッシュもあわせて表示されます．最初のリリースを 2.0.0 にしなかったのは，LV2 のホスト（プラグインを読み込むソフト）が，マイナーバージョンが 0 のプラグインを実験的なものとして扱うためです．
 
 ## インストール方法
 
-[Nightly](https://github.com/yumakakei/ADLplug-Next/releases/tag/nightly) プレリリースのインストーラーとアーカイブファイル（zip，tar.xz など）には，どれも ADLplug-Next と OPNplug-Next の両方のプラグインが入っています．x86-64 向けのビルドは，どれも AVX2（x86-64-v3）に対応した CPU を必要とします．Intel は Haswell（2013 年）以降，AMD は Zen（2017 年）以降の CPU が対応しており，2026 年の時点で，ここ 10 年ほどの CPU であればおおむね動作します．名前に `avx512`，`amd64v4`，`x86_64_v4` を含むビルドは，さらに AVX-512（x86-64-v4）に対応した CPU 向けで，その 512 ビットの幅をすべて使います．AVX-512 に対応しているのは，Intel の Core プロセッサでは Ice Lake，Tiger Lake，Rocket Lake（2019〜2021 年），Intel のサーバー向けプロセッサでは Skylake-SP（2017 年）以降の多く，AMD では Zen 4（2022 年）以降です．ただし，Intel の Core プロセッサでも，Alder Lake（2021 年）から Arrow Lake までは対応していません．AVX-512 に対応していない CPU をお使いの場合や，対応しているかどうか分からない場合は，アーカイブやパッケージは，名前に `avx2`，`amd64v3`，`x86_64_v3` を含むものを使ってください．Windows 向けのインストーラーと Arch Linux 向けの PKGBUILD は，どちらのビルドを入れるかを自動で選びます．ビルドが必要とする命令に対応していない CPU では，DAW などのホスト（プラグインを読み込むソフト）が，プラグインをスキャンする時点でクラッシュしてしまいます．
+ビルドは [Releases](https://github.com/yumakakei/ADLplug-Next/releases) のページにあります．普段は[最新の正式リリース](https://github.com/yumakakei/ADLplug-Next/releases/latest)を使ってください．開発中の最新版を試したい方のために，[Nightly](https://github.com/yumakakei/ADLplug-Next/releases/tag/nightly) プレリリースもあります．インストーラーとアーカイブファイル（zip，tar.xz など）には，どれも ADLplug-Next と OPNplug-Next の両方のプラグインが入っています．x86-64 向けのビルドは，どれも AVX2（x86-64-v3）に対応した CPU を必要とします．Intel は Haswell（2013 年）以降，AMD は Zen（2017 年）以降の CPU が対応しており，2026 年の時点で，ここ 10 年ほどの CPU であればおおむね動作します．名前に `avx512`，`amd64v4`，`x86_64_v4` を含むビルドは，さらに AVX-512（x86-64-v4）に対応した CPU 向けで，その 512 ビットの幅をすべて使います．AVX-512 に対応しているのは，Intel の Core プロセッサでは Ice Lake，Tiger Lake，Rocket Lake（2019〜2021 年），Intel のサーバー向けプロセッサでは Skylake-SP（2017 年）以降の多く，AMD では Zen 4（2022 年）以降です．ただし，Intel の Core プロセッサでも，Alder Lake（2021 年）から Arrow Lake までは対応していません．AVX-512 に対応していない CPU をお使いの場合や，対応しているかどうか分からない場合は，アーカイブやパッケージは，名前に `avx2`，`amd64v3`，`x86_64_v3` を含むものを使ってください．Windows 向けのインストーラーと Arch Linux 向けの PKGBUILD は，どちらのビルドを入れるかを自動で選びます．ビルドが必要とする命令に対応していない CPU では，DAW などのホスト（プラグインを読み込むソフト）が，プラグインをスキャンする時点でクラッシュしてしまいます．
 
-- Windows 11 以降（x86-64）では，インストーラー（`*-windows-x86_64-setup.exe`）を実行し，入れるプラグインと形式を選んでください．プラグインは `C:\Program Files\Common Files` の下の，ホストが探すフォルダに，スタンドアロンのプログラムは `C:\Program Files\ADLplug-Next` に入り，スタートメニューの「Yuma Kakei」フォルダにショートカットができます．インストーラーは，CPU が AVX-512 に対応していれば AVX-512 向けの，そうでなければ AVX2 向けのビルドを入れ，手で置かれたプラグインのコピーを削除します．プラグインとプログラムが必要とする x64 用の [Microsoft Visual C++ 再頒布可能パッケージ](https://learn.microsoft.com/ja-jp/cpp/windows/latest-supported-vc-redist) も，入っていないか古い場合は入れます．取り除くときは，「設定」の「インストールされているアプリ」から行ってください．zip アーカイブを使う場合は，展開して Microsoft Visual C++ 再頒布可能パッケージを自分で入れ，プラグイン（名前が `.vst3` などで終わるフォルダ）を，フォルダごと次の場所にコピーしてください．
+- Windows 11 以降（x86-64）では，インストーラー（`*-windows-x86_64-setup.exe`）を実行し，入れるプラグインと形式を選んでください．ファイルには署名がないため，インストーラーを開くと「Windows によって PC が保護されました」と表示されます．「詳細情報」を選び，「実行」を押してください．「スマート アプリ コントロール」がオンの Windows 11 では，署名がなく Windows も把握していないプログラムがブロックされるため，インストーラーもプラグインも動きません．個別に許可する方法はありません．プラグインは `C:\Program Files\Common Files` の下の，ホストが探すフォルダに，スタンドアロンのプログラムは `C:\Program Files\ADLplug-Next` に入り，スタートメニューの「Yuma Kakei」フォルダにショートカットができます．インストーラーは，CPU が AVX-512 に対応していれば AVX-512 向けの，そうでなければ AVX2 向けのビルドを入れ，手で置かれたプラグインのコピーを削除します．プラグインとプログラムが必要とする x64 用の [Microsoft Visual C++ 再頒布可能パッケージ](https://learn.microsoft.com/ja-jp/cpp/windows/latest-supported-vc-redist) も，入っていないか古い場合は入れます．取り除くときは，「設定」の「インストールされているアプリ」から行ってください．zip アーカイブを使う場合は，展開して Microsoft Visual C++ 再頒布可能パッケージを自分で入れ，プラグイン（名前が `.vst3` などで終わるフォルダ）を，フォルダごと次の場所にコピーしてください．
   - `.vst3`: `C:\Program Files\Common Files\VST3`
   - `.lv2`: `C:\Program Files\Common Files\LV2` または `%APPDATA%\LV2`
   - `.aaxplugin`: `C:\Program Files\Common Files\Avid\Audio\Plug-Ins`
@@ -77,6 +77,7 @@ ADLplug-Next と OPNplug-Next は，ADLplug や OPNplug とは別のプラグイ
 - [リリース](https://github.com/yumakakei/ADLplug-Next/releases): ADLplug-Next と OPNplug-Next のビルドの配布ページです．[Nightly](https://github.com/yumakakei/ADLplug-Next/releases/tag/nightly) プレリリースも，ここから入手できます．
 - [ユーザーガイド](docs/manual/ja/manual.md)（[英語](docs/manual/en/manual.md)）: ADLplug-Next と OPNplug-Next の使い方を説明しています．
 - [Issues](https://github.com/yumakakei/ADLplug-Next/issues): 不具合の報告や，改善の提案を受け付けています．
+- [セキュリティポリシー](SECURITY.ja.md): 脆弱性の報告方法です．脆弱性は，Issue ではなく，非公開で報告してください．
 - [貢献の手引き](CONTRIBUTING.ja.md) と [行動規範](CODE_OF_CONDUCT.ja.md): 不具合の報告やプルリクエストについて，このプロジェクトがお願いしていることと，参加するすべての人に守っていただくことです．
 - バンクエディタ（音色バンクを作ったり編集したりするソフト）: ADLplug-Next 向けの [OPL3 Bank Editor](https://github.com/Wohlstand/OPL3BankEditor) と，OPNplug-Next 向けの [OPN2 Bank Editor](https://github.com/Wohlstand/OPN2BankEditor)
 - アップストリーム（ADLplug-Next のもとになったソフトや，土台にしているライブラリ）:

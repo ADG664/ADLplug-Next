@@ -94,6 +94,7 @@ option(ADLplug_WERROR "Treat warnings in ADLplug's own sources as errors" ON)
 option(ADLplug_BUILD_TOOLS "Build developer tools (tools/render: offline VST3 renderer; tools/corecmp, for OPL3: the emulator cores against the low-level one)" OFF)
 option(ADLplug_BUILD_TESTS "Build the tests and register them with CTest (render tests need ADLplug_BUILD_TOOLS)" OFF)
 option(ADLplug_BUILD_FUZZERS "Build the fuzz targets with libFuzzer (fuzz/; meant for the address and undefined sanitizers)" OFF)
+option(ADLplug_BUILD_OPM_PLUGIN "Build the experimental OPMplug-Next plugin" OFF)
 # libFuzzer runs on Ubuntu. On Windows it cannot be linked at all: the
 # libFuzzer that LLVM builds for Windows uses the static C runtime, and
 # ADLplug-Next the dynamic one, and the two cannot go into one program.
@@ -1290,6 +1291,72 @@ target_link_libraries(ADLplug PUBLIC mediaperch-resample)
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/OPL3Core.cmake")
 
 # --------------------------------------------------------------------------
+# YM2151 (OPM) core, which the standalone OPM build and tools use.
+
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/OPMCore.cmake")
+
+if(ADLplug_BUILD_OPM_PLUGIN)
+  juce_add_plugin(OPMplug
+    PRODUCT_NAME "OPMplug-Next"
+    VERSION "${PROJECT_VERSION}"
+    COMPANY_NAME "${PROJECT_VENDOR}"
+    COMPANY_WEBSITE "${PROJECT_HOMEPAGE}"
+    BUNDLE_ID "jp.${PROJECT_VENDOR_ID}.OPMplug-Next"
+    PLUGIN_MANUFACTURER_CODE "${ADLplug_MANUFACTURER_CODE}"
+    PLUGIN_CODE "OPMM"
+    FORMATS ${ADLplug_FORMATS}
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    NEEDS_CURL FALSE
+    NEEDS_WEB_BROWSER FALSE
+    VST3_CATEGORIES Instrument Synth
+    AU_MAIN_TYPE kAudioUnitType_MusicDevice
+    AAX_IDENTIFIER "jp.${PROJECT_VENDOR_ID}.OPMplug-Next"
+    LV2URI "https://${PROJECT_VENDOR_ID}.jp/OPMplug-Next"
+    ICON_BIG "resources/application/OPNplug-96.png"
+    ICON_SMALL "resources/application/OPNplug-32.png")
+
+  juce_generate_juce_header(OPMplug)
+  get_target_property(OPMplug_JUCE_LIBRARY_CODE OPMplug JUCE_GENERATED_SOURCES_DIRECTORY)
+  target_include_directories(OPMplug SYSTEM PRIVATE "${OPMplug_JUCE_LIBRARY_CODE}")
+  target_include_directories(OPMplug PRIVATE "sources")
+  adlplug_set_language_standard(OPMplug)
+  target_sources(OPMplug PRIVATE
+    "sources/opm/opm_plugin_processor.cc"
+    "sources/utility/midi.cc")
+  adlplug_own_sources(
+    "sources/opm/opm_plugin_processor.cc"
+    "sources/utility/midi.cc")
+  target_compile_definitions(OPMplug PUBLIC
+    JUCE_STRICT_REFCOUNTEDPOINTER=1
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_USE_FLAC=0
+    JUCE_USE_OGGVORBIS=0
+    JUCE_USE_OPUS=0
+    JUCE_USE_WEBP=0
+    JUCE_USE_MP3AUDIOFORMAT=0
+    JUCE_USE_WINDOWS_MEDIA_FORMAT=0
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+  target_link_libraries(OPMplug PRIVATE
+    adlplug-opm-core
+    mediaperch-resample
+    juce::juce_audio_utils
+    juce::juce_audio_processors
+    juce::juce_audio_basics
+    juce::juce_data_structures
+    juce::juce_events
+    juce::juce_core
+    juce::juce_recommended_config_flags)
+  foreach(OPMplug_FORMAT IN LISTS ADLplug_FORMATS)
+    adlplug_set_language_standard("OPMplug_${OPMplug_FORMAT}")
+  endforeach()
+endif()
+
+# --------------------------------------------------------------------------
 # Tests
 
 if(ADLplug_BUILD_TESTS)
@@ -1342,6 +1409,21 @@ if(NOT (CMAKE_SYSTEM_NAME STREQUAL "Windows" OR CMAKE_SYSTEM_NAME STREQUAL "Darw
   endif()
   install(FILES "${ADLplug_BANKS_NOTICES}"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/${ADLplug_NAME}")
+
+  if(ADLplug_BUILD_OPM_PLUGIN)
+    if(ADLplug_VST3)
+      install(DIRECTORY "$<GENEX_EVAL:$<TARGET_PROPERTY:OPMplug_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>"
+        DESTINATION "${ADLplug_INSTALL_VST3DIR}" USE_SOURCE_PERMISSIONS)
+    endif()
+    if(ADLplug_LV2)
+      install(DIRECTORY "$<GENEX_EVAL:$<TARGET_PROPERTY:OPMplug_LV2,JUCE_PLUGIN_ARTEFACT_FILE>>"
+        DESTINATION "${ADLplug_INSTALL_LV2DIR}" USE_SOURCE_PERMISSIONS)
+    endif()
+    if(ADLplug_Standalone)
+      install(PROGRAMS "$<TARGET_FILE:OPMplug_Standalone>"
+        DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    endif()
+  endif()
 endif()
 
 # --------------------------------------------------------------------------

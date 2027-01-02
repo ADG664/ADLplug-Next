@@ -1,0 +1,30 @@
+SPDX-FileCopyrightText: 2023 nukeykt
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-2.0-or-later
+
+YMF262-LLE: the phase has the nineteen bits of the chip
+
+nuked_fmopl3.c adds the step of every operator to its phase for each sample, and keeps the sum in an int as it is. The chip keeps nineteen bits of it. The sum passes the largest int after a tenth of a second of a high note, which is undefined behaviour, and the undefined-behaviour sanitizer stops there:
+
+  nuked_fmopl3.c:1151:99: runtime error: signed integer overflow: 2147211264 + 311040 cannot be represented in type 'int'
+
+A sum that has gone round is negative for a while, and so is what is made of it. Two of the eight waveforms shift that to the left, which is undefined as well:
+
+  nuked_fmopl3.c:1318:32: runtime error: left shift of negative value
+
+The sum is cut to nineteen bits now, as nuked_fmopl2.c has it. Nothing reads the bits above: the sound takes the phase from bit 9 to bit 18, and the chip's test output the nine bits below. In 7 million samples of random register writes, the sound is the same as it was, to the last bit. ADLplug-Next had -fwrapv hide this one as well, which gives a sum that goes round a meaning, until the patch before this one.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/ymf262_lle/nuked_fmopl3.c b/src/chips/ymf262_lle/nuked_fmopl3.c
+index 13bd419..8db3783 100644
+--- a/src/chips/ymf262_lle/nuked_fmopl3.c
++++ b/src/chips/ymf262_lle/nuked_fmopl3.c
+@@ -1149,6 +1149,7 @@ void FMOPL3_Clock(fmopl3_t *chip)
+         dokon = state == eg_state_release && chip->keyon_comb;
+ 
+         phase = ((dokon || (chip->reg_test0 & 4) != 0 || chip->reset1) ? 0 : chip->pg_phase_o[3]) + pg_add;
++        phase &= 0x7ffff; /* the chip's phase has 19 bits */
+ 
+         if (chip->fsm_out[4] || chip->fsm_out[6])
+             chip->pg_index[0] = 0;

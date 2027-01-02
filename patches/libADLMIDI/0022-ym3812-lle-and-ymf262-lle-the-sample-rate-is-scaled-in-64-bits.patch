@@ -1,0 +1,42 @@
+SPDX-FileCopyrightText: 2023 nukeykt
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-2.0-or-later
+
+YM3812-LLE and YMF262-LLE: the sample rate is scaled in 64 bits
+
+nopl2_set_rate() and nopl3_set_rate() shift the sample rate to the left by ten bits before they multiply it by a 64-bit number, so the shift is made in int. From 2097152 Hz on, int does not hold the outcome, which is undefined behaviour:
+
+  nopl2.c:136:36: runtime error: left shift of 2097152 by 10 places cannot be represented in type 'int'
+
+No device runs at such a rate, but a host may say any, and ADLplug-Next takes what it says; its fuzz target of what a host does says the wildest. Nothing reads the ratio that comes of it, so nothing was wrong to hear.
+
+The rate is widened before it is scaled now. ADLplug-Next had -fwrapv hide this from the sanitizer too, until patches/libADLMIDI/0020.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/ym3812_lle/nopl2.c b/src/chips/ym3812_lle/nopl2.c
+index 60d14da..66d09ca 100644
+--- a/src/chips/ym3812_lle/nopl2.c
++++ b/src/chips/ym3812_lle/nopl2.c
+@@ -133,7 +133,7 @@ void nopl2_set_rate(void* chip_p, int clock, int samplerate)
+ 
+     samplerate *= 1;
+ 
+-    chip->rateratio = ((samplerate << RSM_FRAC) * (int64_t)72) / clock;
++    chip->rateratio = (int32_t)((int64_t)samplerate * (1 << RSM_FRAC) * 72 / clock);
+ 
+     /* printf("%i %i\n", clock, samplerate); */
+ 
+diff --git a/src/chips/ymf262_lle/nopl3.c b/src/chips/ymf262_lle/nopl3.c
+index 30adec5..0fc22af 100644
+--- a/src/chips/ymf262_lle/nopl3.c
++++ b/src/chips/ymf262_lle/nopl3.c
+@@ -140,7 +140,7 @@ void nopl3_set_rate(void* chip_p, int clock, int samplerate)
+ 
+     samplerate *= 1;
+ 
+-    chip->rateratio = ((samplerate << RSM_FRAC) * (int64_t)288) / clock;
++    chip->rateratio = (int32_t)((int64_t)samplerate * (1 << RSM_FRAC) * 288 / clock);
+ 
+     /* printf("%i %i\n", clock, samplerate); */
+ 

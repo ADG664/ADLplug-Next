@@ -58,6 +58,34 @@ if(ADLplug_CHIP STREQUAL "OPL3")
   endif()
 endif()
 
+if(ADLplug_BUILD_TESTS)
+  add_executable(ADLplug_opm_core_test
+    "unit/main.cc"
+    "unit/opm_core_tests.cc")
+  adlplug_set_language_standard(ADLplug_opm_core_test)
+  target_include_directories(ADLplug_opm_core_test PRIVATE
+    "${PROJECT_SOURCE_DIR}/sources"
+    "${PROJECT_SOURCE_DIR}/tests/unit")
+  target_link_libraries(ADLplug_opm_core_test PRIVATE adlplug-opm-core)
+  adlplug_own_sources(
+    "${PROJECT_SOURCE_DIR}/tests/unit/main.cc"
+    "${PROJECT_SOURCE_DIR}/tests/unit/opm_core_tests.cc")
+  add_test(NAME unit.opm_core_silence_and_sound
+    COMMAND ADLplug_opm_core_test opm_core_silence_and_sound)
+  add_test(NAME unit.opm_core_double_output_is_normalized_integer_output
+    COMMAND ADLplug_opm_core_test opm_core_double_output_is_normalized_integer_output)
+  add_test(NAME unit.opm_player_plays_and_releases_midi_notes
+    COMMAND ADLplug_opm_core_test opm_player_plays_and_releases_midi_notes)
+  add_test(NAME unit.opm_player_all_sound_off_resets_the_chip
+    COMMAND ADLplug_opm_core_test opm_player_all_sound_off_resets_the_chip)
+  add_test(NAME unit.opm_player_bounds_notes_to_the_chip_range
+    COMMAND ADLplug_opm_core_test opm_player_bounds_notes_to_the_chip_range)
+  add_test(NAME unit.opm_ymfm_and_nuked_support_opm_and_opp
+    COMMAND ADLplug_opm_core_test opm_ymfm_and_nuked_support_opm_and_opp)
+  add_test(NAME unit.opm_nuked_write_queue_overflow_is_reported
+    COMMAND ADLplug_opm_core_test opm_nuked_write_queue_overflow_is_reported)
+endif()
+
 # The plugin's own sources under test, compiled again here against JUCE's core
 # and graphics modules. The messages (messages.h) need the graphics module,
 # for the icons of the chip settings.

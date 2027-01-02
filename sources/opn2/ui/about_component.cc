@@ -113,15 +113,15 @@ About_Component::About_Component ()
 
     //[Constructor] You can add your own custom stuff here..
     lbl_prog_version->setText(JucePlugin_Name " " ADLplug_VersionDisplay, dontSendNotification);
-#if ADLplug_VersionDevelopment
-    lbl_prog_version_extra->setText("Development version", dontSendNotification);
-#else
-    lbl_prog_version_extra->setText("Release", dontSendNotification);
-    lbl_prog_version_extra->setColour(Label::textColourId, Colour(0xf0, 0xf8, 0xff));
-    lbl_prog_version_extra->setBounds(
-        lbl_prog_version_extra->getBounds() +
-        Point<int>(lbl_prog_version_extra->getBorderSize().getLeft(), 0));
-#endif
+    if constexpr (ADLplug_VersionDevelopment)
+        lbl_prog_version_extra->setText("Development version", dontSendNotification);
+    else {
+        lbl_prog_version_extra->setText("Release", dontSendNotification);
+        lbl_prog_version_extra->setColour(Label::textColourId, Colour(0xf0, 0xf8, 0xff));
+        lbl_prog_version_extra->setBounds(
+            lbl_prog_version_extra->getBounds() +
+            Point<int>(lbl_prog_version_extra->getBorderSize().getLeft(), 0));
+    }
     //[/Constructor]
 }
 
@@ -150,18 +150,17 @@ void About_Component::paint (Graphics& g)
     g.fillAll (Colour (0xff323e44));
 
     //[UserPaint] Add your own custom painting code here..
-#if !ADLplug_VersionDevelopment
-    // A release shows its word in a badge.
-    Label *lbl = lbl_prog_version_extra.get();
-    Rectangle<float> bounds = lbl->getBounds().toFloat();
-    float textw = GlyphArrangement::getStringWidth(lbl->getFont(), lbl->getText());
-    const Rectangle<float> rect =
-        bounds.withWidth(textw + static_cast<float>(lbl->getBorderSize().getLeftAndRight()));
-    g.setColour(Colour(0x52, 0x94, 0x58));
-    g.fillRoundedRectangle(rect, 2.0f);
-    g.setColour(Colour(0xf0, 0xf8, 0xff));
-    g.drawRoundedRectangle(rect, 2.0f, 1.0f);
-#endif
+    if constexpr (!ADLplug_VersionDevelopment) {
+        // A release shows its word in a badge.
+        const Label &word = *lbl_prog_version_extra;
+        const float width = GlyphArrangement::getStringWidth(word.getFont(), word.getText());
+        const Rectangle<float> rect = word.getBounds().toFloat().withWidth(
+            width + static_cast<float>(word.getBorderSize().getLeftAndRight()));
+        g.setColour(Colour(0x52, 0x94, 0x58));
+        g.fillRoundedRectangle(rect, 2.0f);
+        g.setColour(Colour(0xf0, 0xf8, 0xff));
+        g.drawRoundedRectangle(rect, 2.0f, 1.0f);
+    }
     //[/UserPaint]
 }
 

@@ -1,0 +1,711 @@
+SPDX-FileCopyrightText: 2022-2024 nukeykt
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-2.0-or-later
+
+YM2612-LLE, YM3438-LLE, YMF276-LLE and YM2608-LLE: a shift register shifts in an unsigned type
+
+These cores simulate their chips gate by gate, and keep each of their shift registers in an int. A register moves on with a left shift by one bit. The bits that have left the register of the chip stay in the int and move on as well, until they get to the sign, from where on C leaves the left shift of an int undefined. The undefined-behaviour sanitizer stops at the first of them as soon as a chip is reset:
+
+  fmopna_impl_c.h:131:50: runtime error: left shift of 2147483647 by 1 places cannot be represented in type 'int'
+  fmopn2.c:1595:50: runtime error: left shift of 2147483647 by 1 places cannot be represented in type 'int'
+
+The registers that move on so do it in an unsigned int now, with SHIFT_REGISTER(), and what gets past its end is gone: in 43 places of fmopn2.c, two of them macros, in 55 of fmopna_impl_c.h, and in the one of nopn2f.c that takes in the bits that the YMF276 sends to its DAC. Nothing else changes: with the same options, Clang makes the same code of each file as it was and as it is, to the byte, for x86-64 and for 64-bit ARM, with and without optimisation. The other left shifts are of values that have a range, and stay as they are, for the sanitizer to watch.
+
+Until now ADLplug-Next compiled these files with -fwrapv, which gives such a shift a meaning, and so kept it, and all else that overflows, from the sanitizer. It compiles them as any other file now.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/chips/nuked_lle/fmopn2.c b/src/chips/nuked_lle/fmopn2.c
+index 6bd1808..24c61d3 100644
+--- a/src/chips/nuked_lle/fmopn2.c
++++ b/src/chips/nuked_lle/fmopn2.c
+@@ -29,6 +29,12 @@
+ 
+ #include "fmopn2.h"
+ 
++/* A shift register as it moves on by one bit. It is kept in an int, where the bits
++ * that have left the register of the chip go on to the end and out. C leaves the
++ * left shift of an int undefined once they get to the sign, and that of an
++ * unsigned int not. */
++#define SHIFT_REGISTER(reg) ((int)((unsigned int)(reg) << 1))
++
+ enum {
+     eg_state_attack = 0,
+     eg_state_decay,
+@@ -79,15 +85,15 @@ void FMOPN2_Prescaler(fmopn2_t *chip)
+     {
+         int ic_check;
+ 
+-        chip->ic_latch[0] = chip->ic_latch[1] << 1;
++        chip->ic_latch[0] = SHIFT_REGISTER(chip->ic_latch[1]);
+         chip->ic_latch[0] |= chip->pinput.ic;
+ 
+         ic_check = (chip->ic_latch[1] & 0x800) == 0 && chip->pinput.ic;
+ 
+-        chip->prescaler_latch[0] = chip->prescaler_latch[1] << 1;
++        chip->prescaler_latch[0] = SHIFT_REGISTER(chip->prescaler_latch[1]);
+         chip->prescaler_latch[0] |= !ic_check && (chip->prescaler_latch[1] & 0x1f) == 0;
+ 
+-        chip->ic_check_latch[0] = chip->ic_check_latch[1] << 1;
++        chip->ic_check_latch[0] = SHIFT_REGISTER(chip->ic_check_latch[1]);
+         chip->ic_check_latch[0] |= ic_check;
+ 
+         chip->phi1_latch[0] = (chip->prescaler_latch[1] & 0x21) != 0;
+@@ -135,7 +141,7 @@ void FMOPN2_YMF276DAC(fmopn2_t *chip)
+ 
+     if (chip->dclk1)
+     {
+-        chip->dac_shifter[0] = chip->dac_shifter[1] << 1;
++        chip->dac_shifter[0] = SHIFT_REGISTER(chip->dac_shifter[1]);
+ 
+         if (chip->fsm_load_l)
+             chip->dac_shifter[0] |= (chip->ch_accm_l[1] >> 1);
+@@ -149,14 +155,14 @@ void FMOPN2_YMF276DAC(fmopn2_t *chip)
+ 
+     if (!chip->pinput.phi)
+     {
+-        chip->fsm_lro_l2[0] = chip->fsm_lro_l2[1] << 1;
++        chip->fsm_lro_l2[0] = SHIFT_REGISTER(chip->fsm_lro_l2[1]);
+         if (chip->fsm_lro_l[1] & 2)
+             chip->fsm_lro_l2[0] |= 1;
+-        chip->fsm_wco_l2[0] = chip->fsm_wco_l2[1] << 1;
++        chip->fsm_wco_l2[0] = SHIFT_REGISTER(chip->fsm_wco_l2[1]);
+         if (chip->fsm_wco_l[1] & 2)
+             chip->fsm_wco_l2[0] |= 1;
+ 
+-        chip->dac_so_l[0] = chip->dac_so_l[1] << 1;
++        chip->dac_so_l[0] = SHIFT_REGISTER(chip->dac_so_l[1]);
+         if (chip->dac_shifter[1] & 0x8000)
+             chip->dac_so_l[0] |= 1;
+     }
+@@ -292,8 +298,8 @@ void FMOPN2_FSM1(fmopn2_t *chip)
+             cnt_comb == 22 || cnt_comb == 24 || cnt_comb == 25 || cnt_comb == 26 || cnt_comb == 28 || cnt_comb == 29;
+         chip->fsm_dac_ch6_l = cnt_comb == 4 || cnt_comb == 5 || cnt_comb == 6 || cnt_comb == 8;
+ 
+-        chip->fsm_wco_l[0] = (chip->fsm_wco_l[1] << 1) | ((cnt_comb & 8) == 0);
+-        chip->fsm_lro_l[0] = chip->fsm_lro_l[1] << 1;
++        chip->fsm_wco_l[0] = SHIFT_REGISTER(chip->fsm_wco_l[1]) | ((cnt_comb & 8) == 0);
++        chip->fsm_lro_l[0] = SHIFT_REGISTER(chip->fsm_lro_l[1]);
+         if (((cnt_comb >> 3) ^ (cnt_comb >> 4)) & 1)
+             chip->fsm_lro_l[0] |= 1;
+     }
+@@ -442,8 +448,8 @@ void FMOPN2_DoShiftRegisters(fmopn2_t *chip, int sel)
+     int to = sel;
+     int from = sel ^ 1;
+     int rot = sel == 0 ? 1 : 0;
+-#define SLOT_ROTATE(x) rot ? ((x << 1) | ((x >> 11) & 1)) : x
+-#define CH_ROTATE(x) rot ? ((x << 1) | ((x >> 5) & 1)) : x
++#define SLOT_ROTATE(x) rot ? (SHIFT_REGISTER(x) | ((x >> 11) & 1)) : x
++#define CH_ROTATE(x) rot ? (SHIFT_REGISTER(x) | ((x >> 5) & 1)) : x
+     /* slot registers */
+     for (i = 0; i < 2; i++)
+     {
+@@ -906,10 +912,10 @@ void FMOPN2_FMRegisters1(fmopn2_t *chip)
+         }
+     }
+     /* keyon */
+-    chip->mode_kon[0][0] = chip->mode_kon[0][1] << 1;
+-    chip->mode_kon[1][0] = chip->mode_kon[1][1] << 1;
+-    chip->mode_kon[2][0] = chip->mode_kon[2][1] << 1;
+-    chip->mode_kon[3][0] = chip->mode_kon[3][1] << 1;
++    chip->mode_kon[0][0] = SHIFT_REGISTER(chip->mode_kon[0][1]);
++    chip->mode_kon[1][0] = SHIFT_REGISTER(chip->mode_kon[1][1]);
++    chip->mode_kon[2][0] = SHIFT_REGISTER(chip->mode_kon[2][1]);
++    chip->mode_kon[3][0] = SHIFT_REGISTER(chip->mode_kon[3][1]);
+     if (chip->reg_cnt2[1] == ((chip->mode_kon_channel[1] >> 2) & 1) && chip->reg_cnt1[1] == (chip->mode_kon_channel[1] & 3))
+     {
+         chip->mode_kon[0][0] |= (chip->mode_kon_operator[1] >> 0) & 1;
+@@ -1186,7 +1192,7 @@ void FMOPN2_PhaseGenerator1(fmopn2_t *chip)
+         if (!reset)
+             carry += (chip->pg_phase[i][1] >> 23) & 1;
+         carry += pg_inc & 1;
+-        chip->pg_phase[i][0] = (chip->pg_phase[i][1] << 1) | (carry & 1);
++        chip->pg_phase[i][0] = SHIFT_REGISTER(chip->pg_phase[i][1]) | (carry & 1);
+         pg_inc >>= 1;
+         carry >>= 1;
+     }
+@@ -1287,7 +1293,7 @@ void FMOPN2_EnvelopeGenerator1(fmopn2_t *chip)
+         chip->eg_prescaler[0] = 0;
+     chip->eg_step[0] = chip->eg_prescaler[1] >> 1;
+ 
+-    chip->eg_clock_delay[0] = (chip->eg_clock_delay[1] << 1) | chip->fsm_clock_eg;
++    chip->eg_clock_delay[0] = SHIFT_REGISTER(chip->eg_clock_delay[1]) | chip->fsm_clock_eg;
+ 
+     chip->eg_timer_load = chip->eg_step[1] && chip->eg_prescaler_clock_l[1];
+ 
+@@ -1301,7 +1307,7 @@ void FMOPN2_EnvelopeGenerator1(fmopn2_t *chip)
+     if (chip->input.ic || (chip->mode_test_21[1] & 32) != 0)
+         sum = 0;
+ 
+-    chip->eg_timer[0] = (chip->eg_timer[1] << 1) | sum;
++    chip->eg_timer[0] = SHIFT_REGISTER(chip->eg_timer[1]) | sum;
+ 
+     timer_bit = sum;
+     if (chip->mode_test_2c[1] & 64)
+@@ -1320,7 +1326,7 @@ void FMOPN2_EnvelopeGenerator1(fmopn2_t *chip)
+     if (chip->eg_timer_mask[1])
+         timer_bit_masked = 0;
+ 
+-    chip->eg_timer_masked[0] = (chip->eg_timer_masked[1] << 1) | timer_bit_masked;
++    chip->eg_timer_masked[0] = SHIFT_REGISTER(chip->eg_timer_masked[1]) | timer_bit_masked;
+ 
+     for (i = 0; i < 10; i++)
+     {
+@@ -1331,17 +1337,17 @@ void FMOPN2_EnvelopeGenerator1(fmopn2_t *chip)
+ 
+     csm_kon = chip->fsm_ch3_sel && chip->timer_csm_key_dlatch;
+     kon2 = ((chip->mode_kon[3][1] >> 5) & 1) | csm_kon;
+-    chip->eg_kon_latch[0] = (chip->eg_kon_latch[1] << 1) | kon2;
+-    chip->eg_kon_csm[0] = (chip->eg_kon_csm[1] << 1) | csm_kon;
++    chip->eg_kon_latch[0] = SHIFT_REGISTER(chip->eg_kon_latch[1]) | kon2;
++    chip->eg_kon_csm[0] = SHIFT_REGISTER(chip->eg_kon_csm[1]) | csm_kon;
+ 
+     kon = (chip->eg_kon_latch[1] >> 1) & 1;
+     okon = (chip->eg_key[1] >> 23) & 1;
+     pg_reset = (kon && !okon) || (chip->eg_ssg_pgreset[1] & 2) != 0;
+     kon_event = (kon && !okon) || (okon && (chip->eg_ssg_pgrepeat[1] & 2) != 0);
+-    chip->pg_reset[0] = (chip->pg_reset[1] << 1) | pg_reset;
++    chip->pg_reset[0] = SHIFT_REGISTER(chip->pg_reset[1]) | pg_reset;
+     if (chip->eg_ssg_pgreset[1] & 2)
+         chip->pg_reset[0] |= 1;
+-    chip->eg_key[0] = (chip->eg_key[1] << 1) | kon;
++    chip->eg_key[0] = SHIFT_REGISTER(chip->eg_key[1]) | kon;
+ 
+     okon2 = (chip->eg_key[1] >> 21) & 1;
+ 
+@@ -1373,12 +1379,12 @@ void FMOPN2_EnvelopeGenerator1(fmopn2_t *chip)
+         }
+     }
+     ssg_inv = okon2 & (((chip->eg_ssg_dir[1] >> 23) & 1) ^ ssg_inv_e);
+-    chip->eg_ssg_dir[0] = (chip->eg_ssg_dir[1] << 1) | ssg_dir;
++    chip->eg_ssg_dir[0] = SHIFT_REGISTER(chip->eg_ssg_dir[1]) | ssg_dir;
+     chip->eg_ssg_inv[0] = ssg_inv;
+-    chip->eg_ssg_holdup[0] = (chip->eg_ssg_holdup[1] << 1) | ssg_holdup;
+-    chip->eg_ssg_enable[0] = (chip->eg_ssg_enable[1] << 1) | ssg_enable;
+-    chip->eg_ssg_pgreset[0] = (chip->eg_ssg_pgreset[1] << 1) | ssg_pgreset;
+-    chip->eg_ssg_pgrepeat[0] = (chip->eg_ssg_pgrepeat[1] << 1) | ssg_pgrepeat;
++    chip->eg_ssg_holdup[0] = SHIFT_REGISTER(chip->eg_ssg_holdup[1]) | ssg_holdup;
++    chip->eg_ssg_enable[0] = SHIFT_REGISTER(chip->eg_ssg_enable[1]) | ssg_enable;
++    chip->eg_ssg_pgreset[0] = SHIFT_REGISTER(chip->eg_ssg_pgreset[1]) | ssg_pgreset;
++    chip->eg_ssg_pgrepeat[0] = SHIFT_REGISTER(chip->eg_ssg_pgrepeat[1]) | ssg_pgrepeat;
+ 
+     chip->eg_level_ssg[0] = eg_output = chip->eg_ssg_inv[1] ? chip->eg_level_latch_inv : chip->eg_level_latch[1];
+     if (chip->mode_test_21[1] & 32)
+@@ -1592,14 +1598,14 @@ void FMOPN2_EnvelopeGenerator1(fmopn2_t *chip)
+     chip->eg_nextlevel[0] = nextlevel;
+     b0 = nextstate & 1;
+     b1 = (nextstate >> 1) & 1;
+-    chip->eg_state[0][0] = (chip->eg_state[0][1] << 1) | b0;
+-    chip->eg_state[1][0] = (chip->eg_state[1][1] << 1) | b1;
++    chip->eg_state[0][0] = SHIFT_REGISTER(chip->eg_state[0][1]) | b0;
++    chip->eg_state[1][0] = SHIFT_REGISTER(chip->eg_state[1][1]) | b1;
+ 
+     nextlevel = chip->eg_nextlevel[1];
+ 
+     for (i = 0; i < 10; i++)
+     {
+-        chip->eg_level[i][0] = (chip->eg_level[i][1] << 1) | (nextlevel & 1);
++        chip->eg_level[i][0] = SHIFT_REGISTER(chip->eg_level[i][1]) | (nextlevel & 1);
+         nextlevel >>= 1;
+     }
+ 
+@@ -1623,7 +1629,7 @@ void FMOPN2_EnvelopeGenerator1(fmopn2_t *chip)
+ 
+     chip->eg_out = eg_output + chip->eg_lfo[1];
+ 
+-    chip->eg_debug[0] = chip->eg_debug[1] << 1;
++    chip->eg_debug[0] = SHIFT_REGISTER(chip->eg_debug[1]);
+     if (chip->fsm_sel2)
+         chip->eg_debug[0] |= chip->eg_out_total;
+ }
+@@ -1794,7 +1800,7 @@ void FMOPN2_Operator1(fmopn2_t *chip)
+     }
+     chip->op_phase[0] = phase;
+ 
+-    chip->op_sign[0] = (chip->op_sign[1] << 1) | ((chip->op_phase[1] >> 9) & 1);
++    chip->op_sign[0] = SHIFT_REGISTER(chip->op_sign[1]) | ((chip->op_phase[1] >> 9) & 1);
+ 
+     quarter = chip->op_phase[1] & 255;
+     if (chip->op_phase[1] & 256)
+@@ -1848,9 +1854,9 @@ void FMOPN2_Operator1(fmopn2_t *chip)
+ 
+     for (i = 0; i < 14; i++)
+     {
+-        chip->op_op1[0][i][0] = chip->op_op1[0][i][1] << 1;
+-        chip->op_op1[1][i][0] = chip->op_op1[1][i][1] << 1;
+-        chip->op_op2[i][0] = chip->op_op2[i][1] << 1;
++        chip->op_op1[0][i][0] = SHIFT_REGISTER(chip->op_op1[0][i][1]);
++        chip->op_op1[1][i][0] = SHIFT_REGISTER(chip->op_op1[1][i][1]);
++        chip->op_op2[i][0] = SHIFT_REGISTER(chip->op_op2[i][1]);
+         if (chip->fsm_op1_sel)
+         {
+             chip->op_op1[0][i][0] |= (chip->op_output[1] >> i) & 1;
+@@ -1920,7 +1926,7 @@ void FMOPN2_Operator1(fmopn2_t *chip)
+ 
+     for (i = 0; i < 10; i++)
+     {
+-        chip->op_mod[i][0] = (chip->op_mod[i][1] << 1) | (mod & 1);
++        chip->op_mod[i][0] = SHIFT_REGISTER(chip->op_mod[i][1]) | (mod & 1);
+         mod >>= 1;
+     }
+ }
+@@ -1980,11 +1986,11 @@ void FMOPN2_YM3438Accumulator1(fmopn2_t *chip)
+         sum = 255;
+ 
+     for (i = 0; i < 9; i++)
+-        chip->ch_accm[i][0] = (chip->ch_accm[i][1] << 1) | ((sum >> i) & 1);
++        chip->ch_accm[i][0] = SHIFT_REGISTER(chip->ch_accm[i][1]) | ((sum >> i) & 1);
+ 
+     for (i = 0; i < 9; i++)
+     {
+-        chip->ch_out[i][0] = chip->ch_out[i][1] << 1;
++        chip->ch_out[i][0] = SHIFT_REGISTER(chip->ch_out[i][1]);
+         if (load)
+             chip->ch_out[i][0] |= (chip->ch_accm[i][1] >> 5) & 1;
+         else
+@@ -2110,11 +2116,11 @@ void FMOPN2_YMF276Accumulator1(fmopn2_t *chip)
+         sum = 0x1fff;
+ 
+     for (i = 0; i < 14; i++)
+-        chip->ch_accm[i][0] = (chip->ch_accm[i][1] << 1) | ((sum >> i) & 1);
++        chip->ch_accm[i][0] = SHIFT_REGISTER(chip->ch_accm[i][1]) | ((sum >> i) & 1);
+ 
+     for (i = 0; i < 9; i++)
+     {
+-        chip->ch_out[i][0] = chip->ch_out[i][1] << 1;
++        chip->ch_out[i][0] = SHIFT_REGISTER(chip->ch_out[i][1]);
+         if (load)
+             chip->ch_out[i][0] |= (chip->ch_accm[i+5][1] >> 5) & 1;
+         else
+@@ -2125,7 +2131,7 @@ void FMOPN2_YMF276Accumulator1(fmopn2_t *chip)
+ 
+     chip->ch_out_debug[0] = chip->ch_out_dlatch;
+ 
+-    chip->fsm_op1_sel_l2[0] = (chip->fsm_op1_sel_l2[1] << 1) | chip->fsm_op1_sel;
++    chip->fsm_op1_sel_l2[0] = SHIFT_REGISTER(chip->fsm_op1_sel_l2[1]) | chip->fsm_op1_sel;
+     chip->fsm_op1_sel_l3[0] = chip->fsm_op1_sel;
+ 
+     if (sel_dac)
+@@ -2139,7 +2145,7 @@ void FMOPN2_YMF276Accumulator1(fmopn2_t *chip)
+     for (i = 0; i < 2; i++)
+         pan |= (((chip->chan_pan[i][1] >> 5) & 1) ^ 1) << i;
+ 
+-    chip->fsm_shifter_ctrl[0] = chip->fsm_shifter_ctrl[1] << 1;
++    chip->fsm_shifter_ctrl[0] = SHIFT_REGISTER(chip->fsm_shifter_ctrl[1]);
+ 
+     if (chip->fsm_op1_sel && !chip->fsm_op1_sel_l3[1])
+     {
+diff --git a/src/chips/nuked_lle/fmopna_impl_c.h b/src/chips/nuked_lle/fmopna_impl_c.h
+index 3aeb71a..0542910 100644
+--- a/src/chips/nuked_lle/fmopna_impl_c.h
++++ b/src/chips/nuked_lle/fmopna_impl_c.h
+@@ -25,6 +25,12 @@
+  */
+ #include <string.h>
+ #include "fmopna_impl.h"
++
++/* A shift register as it moves on by one bit. It is kept in an int, where the bits
++ * that have left the register of the chip go on to the end and out. C leaves the
++ * left shift of an int undefined once they get to the sign, and that of an
++ * unsigned int not. */
++#define SHIFT_REGISTER(reg) ((int)((unsigned int)(reg) << 1))
+ #ifdef FMOPNA_YM2608
+ #include "fmopna_rom.h"
+ #endif
+@@ -128,18 +134,18 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+         ic_check1 = chip->ic && (chip->ic_latch2[1] & 0x800) == 0;
+ 
+-        chip->ic_latch2[0] = (chip->ic_latch2[1] << 1) | chip->ic;
+-        chip->ic_latch3[0] = (chip->ic_latch3[1] << 1) | ic_check1;
++        chip->ic_latch2[0] = SHIFT_REGISTER(chip->ic_latch2[1]) | chip->ic;
++        chip->ic_latch3[0] = SHIFT_REGISTER(chip->ic_latch3[1]) | ic_check1;
+ 
+-        chip->prescaler_latch[0] = chip->prescaler_latch[1] << 1;
++        chip->prescaler_latch[0] = SHIFT_REGISTER(chip->prescaler_latch[1]);
+         chip->prescaler_latch[0] |= !ic_check1 && prescaler_of;
+ 
+ #else
+         chip->ic_latch1[0] = chip->ic;
+-        chip->ic_latch2[0] = (chip->ic_latch2[1] << 1) | chip->ic_latch1[1];
+-        chip->ic_latch3[0] = (chip->ic_latch3[1] << 1) | chip->ic_check1;
++        chip->ic_latch2[0] = SHIFT_REGISTER(chip->ic_latch2[1]) | chip->ic_latch1[1];
++        chip->ic_latch3[0] = SHIFT_REGISTER(chip->ic_latch3[1]) | chip->ic_check1;
+ 
+-        chip->prescaler_latch[0] = chip->prescaler_latch[1] << 1;
++        chip->prescaler_latch[0] = SHIFT_REGISTER(chip->prescaler_latch[1]);
+         chip->prescaler_latch[0] |= !chip->ic_check1 && prescaler_of;
+ #endif
+ 
+@@ -148,7 +154,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+         chip->pssel_l[1][0] = (chip->prescaler_latch[1] & 0x30c) != 0;
+         chip->pssel_l[2][0] = (chip->prescaler_latch[1] & 0x12) != 0;
+         chip->pssel_l[3][0] = (chip->prescaler_latch[1] & 0x24) != 0;
+-        chip->pssel_l[4][0] = chip->pssel_l[4][1] << 1;
++        chip->pssel_l[4][0] = SHIFT_REGISTER(chip->pssel_l[4][1]);
+         chip->pssel_l[4][0] |= (chip->prescaler_latch[1] & 0x5) != 0;
+         chip->pssel_l[5][0] = (chip->prescaler_latch[1] & 0x3c) != 0;
+         chip->pssel_l[6][0] = (chip->prescaler_latch[1] & 0xf00) != 0;
+@@ -158,7 +164,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+         chip->pssel_l[10][0] = (chip->prescaler_latch[1] & 0x1) != 0;
+         chip->pssel_l[11][0] = (chip->prescaler_latch[1] & 0x924) != 0;
+         chip->pssel_l[12][0] = (chip->prescaler_latch[1] & 0x249) != 0;
+-        chip->pssel_l[13][0] = chip->pssel_l[13][1] << 1;
++        chip->pssel_l[13][0] = SHIFT_REGISTER(chip->pssel_l[13][1]);
+         chip->pssel_l[13][0] |= (chip->prescaler_latch[1] & 9) == 0;
+         chip->pssel_l[14][0] = (chip->prescaler_latch[1] & 0x555) != 0;
+ 
+@@ -673,10 +679,10 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             chip->reg_key_cnt1[0] = (rst1 || of2) ? 0 : ((chip->reg_key_cnt1[1] + 1) & 3);
+             chip->reg_key_cnt2[0] = rst1 ? 0 : ((chip->reg_key_cnt2[1] + of2) & 7);
+ 
+-            chip->reg_kon[0][0] = chip->reg_kon[0][1] << 1;
+-            chip->reg_kon[1][0] = chip->reg_kon[1][1] << 1;
+-            chip->reg_kon[2][0] = chip->reg_kon[2][1] << 1;
+-            chip->reg_kon[3][0] = chip->reg_kon[3][1] << 1;
++            chip->reg_kon[0][0] = SHIFT_REGISTER(chip->reg_kon[0][1]);
++            chip->reg_kon[1][0] = SHIFT_REGISTER(chip->reg_kon[1][1]);
++            chip->reg_kon[2][0] = SHIFT_REGISTER(chip->reg_kon[2][1]);
++            chip->reg_kon[3][0] = SHIFT_REGISTER(chip->reg_kon[3][1]);
+ 
+             if (chip->reg_kon_match)
+             {
+@@ -1463,7 +1469,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             chip->eg_ic[0] = chip->ic;
+ 
+-            chip->eg_clock_delay[0] = (chip->eg_clock_delay[1] << 1) | chip->eg_prescaler_clock_l[1];
++            chip->eg_clock_delay[0] = SHIFT_REGISTER(chip->eg_clock_delay[1]) | chip->eg_prescaler_clock_l[1];
+ 
+ 
+             sum = (chip->eg_timer[1] >> 10) & 1;
+@@ -1472,7 +1478,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+                 add = 1;
+             sum += add;
+ 
+-            chip->eg_timer[0] = (chip->eg_timer[1] << 1) | chip->eg_timer_sum[1];
++            chip->eg_timer[0] = SHIFT_REGISTER(chip->eg_timer[1]) | chip->eg_timer_sum[1];
+ 
+             chip->eg_timer_carry[0] = sum >> 1;
+             chip->eg_timer_sum[0] = sum & 1;
+@@ -1492,7 +1498,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             timer_bit_masked = timer_bit && !chip->eg_timer_mask[1];
+ 
+-            chip->eg_timer_masked[0] = (chip->eg_timer_masked[1] << 1) | timer_bit_masked;
++            chip->eg_timer_masked[0] = SHIFT_REGISTER(chip->eg_timer_masked[1]) | timer_bit_masked;
+ 
+             if (chip->eg_timer_step[0] && chip->eg_timer_step[1])
+             {
+@@ -1554,17 +1560,17 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+                 chip->eg_incsh3[0] |= chip->eg_rate14;
+             }
+ 
+-            chip->eg_kon_latch[0] = (chip->eg_kon_latch[1] << 1) | chip->kon_comb;
++            chip->eg_kon_latch[0] = SHIFT_REGISTER(chip->eg_kon_latch[1]) | chip->kon_comb;
+             csm_kon = chip->reg_ch3_sel && chip->ch3_csm_load;
+-            chip->eg_kon_csm[0] = (chip->eg_kon_csm[1] << 1) | csm_kon;
++            chip->eg_kon_csm[0] = SHIFT_REGISTER(chip->eg_kon_csm[1]) | csm_kon;
+ 
+             kon = (chip->eg_kon_latch[1] >> 1) & 1;
+             okon = (chip->eg_key[1] >> 23) & 1;
+             pg_reset = (kon && !okon) || (chip->eg_ssg_pgreset[1] & 2) != 0;
+-            chip->eg_pg_reset[0] = (chip->eg_pg_reset[1] << 1) | pg_reset;
++            chip->eg_pg_reset[0] = SHIFT_REGISTER(chip->eg_pg_reset[1]) | pg_reset;
+             chip->eg_kon_event = (kon && !okon) || (okon && (chip->eg_ssg_egrepeat[1] & 2) != 0);
+ 
+-            chip->eg_key[0] = (chip->eg_key[1] << 1) | kon;
++            chip->eg_key[0] = SHIFT_REGISTER(chip->eg_key[1]) | kon;
+ 
+             okon2 = (chip->eg_key[1] >> 21) & 1;
+ 
+@@ -1573,21 +1579,21 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             ssg_eg = chip->op_ssg[1][11][bank] & 15;
+             ssg_enable = (ssg_eg & 8) != 0;
+-            chip->eg_ssg_enable[0] = (chip->eg_ssg_enable[1] << 1) | ssg_enable;
++            chip->eg_ssg_enable[0] = SHIFT_REGISTER(chip->eg_ssg_enable[1]) | ssg_enable;
+             ssg_inv_e = ssg_enable && (ssg_eg & 4) != 0;
+             ssg_holdup = ssg_enable && ((ssg_eg & 7) == 3 || (ssg_eg & 7) == 5) && chip->kon_comb;
+-            chip->eg_ssg_holdup[0] = (chip->eg_ssg_holdup[1] << 1) | ssg_holdup;
++            chip->eg_ssg_holdup[0] = SHIFT_REGISTER(chip->eg_ssg_holdup[1]) | ssg_holdup;
+             ssg_pgreset = ssg_enable && chip->eg_ssg_sign[1] && (ssg_eg & 3) == 0;
+-            chip->eg_ssg_pgreset[0] = (chip->eg_ssg_pgreset[1] << 1) | ssg_pgreset;
++            chip->eg_ssg_pgreset[0] = SHIFT_REGISTER(chip->eg_ssg_pgreset[1]) | ssg_pgreset;
+             ssg_egrepeat = ssg_enable && chip->eg_ssg_sign[1] && (ssg_eg & 1) == 0;
+-            chip->eg_ssg_egrepeat[0] = (chip->eg_ssg_egrepeat[1] << 1) | ssg_egrepeat;
++            chip->eg_ssg_egrepeat[0] = SHIFT_REGISTER(chip->eg_ssg_egrepeat[1]) | ssg_egrepeat;
+ 
+             chip->eg_rate_sel = (okon2 ? ssg_egrepeat : chip->kon_comb) ? eg_state_attack : chip->eg_state[1][20];
+ 
+             ssg_odir = (chip->eg_ssg_dir[1] >> 23) & 1;
+             ssg_dir = ssg_enable && okon2 &&
+                 ((ssg_odir ^ ((ssg_eg & 3) == 2 && chip->eg_ssg_sign[1])) || ((ssg_eg & 3) == 3 && chip->eg_ssg_sign[1]));
+-            chip->eg_ssg_dir[0] = (chip->eg_ssg_dir[1] << 1) | ssg_dir;
++            chip->eg_ssg_dir[0] = SHIFT_REGISTER(chip->eg_ssg_dir[1]) | ssg_dir;
+ 
+             ssg_inv = okon2 && (ssg_odir ^ ssg_inv_e);
+ 
+@@ -1693,7 +1699,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             chip->eg_csm_tl = (chip->ch3_csm && (chip->eg_ch3_l[0] & 2) != 0) ? 0 : chip->eg_tl[1][0];
+ 
+-            chip->eg_debug[0] = chip->eg_debug[1] << 1;
++            chip->eg_debug[0] = SHIFT_REGISTER(chip->eg_debug[1]);
+ 
+             if (chip->eg_dbg_sync)
+             {
+@@ -1865,7 +1871,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             chip->eg_am_l[1] = chip->eg_am_l[0];
+             chip->eg_am_shift[1] = chip->eg_am_shift[0];
+ 
+-            chip->eg_ch3_l[0] = (chip->eg_ch3_l[1] << 1) | chip->fsm_sel_ch3[1];
++            chip->eg_ch3_l[0] = SHIFT_REGISTER(chip->eg_ch3_l[1]) | chip->fsm_sel_ch3[1];
+ 
+             levelsum = chip->eg_output_lfo + (chip->eg_csm_tl << 3);
+ 
+@@ -2026,7 +2032,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             chip->op_phase_index = phase2;
+ 
+-            chip->op_sign[0] = chip->op_sign[1] << 1;
++            chip->op_sign[0] = SHIFT_REGISTER(chip->op_sign[1]);
+             if (phase & 512)
+                 chip->op_sign[0] |= 1;
+ 
+@@ -2335,7 +2341,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             chip->ssg_eg_sel_l = (chip->ssg_sel[1] & 8) != 0;
+ 
+-            chip->ssg_sel[0] = chip->ssg_sel[1] << 1;
++            chip->ssg_sel[0] = SHIFT_REGISTER(chip->ssg_sel[1]);
+             chip->ssg_sel[0] |= (chip->ssg_sel[1] & 7) == 0 && !chip->ic;
+ 
+             chip->ssg_sel_freq = 0;
+@@ -2374,7 +2380,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             chip->ssg_sel_eg_l[0] = (chip->ssg_sel[1] & 8) != 0;
+ 
+-            chip->ssg_eg_of[0] = (chip->ssg_eg_of[1] << 1) | cnt_of;
++            chip->ssg_eg_of[0] = SHIFT_REGISTER(chip->ssg_eg_of[1]) | cnt_of;
+ 
+             fr_rst = chip->ssg_ch_of || ((cnt_of || chip->ssg_cnt_reload) && chip->ssg_sel_eg_l[1]);
+ 
+@@ -2425,7 +2431,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             chip->ssg_cnt_of_l = cnt_of;
+             chip->ssg_sel_freq_l = (chip->ssg_sel_freq >> 12) & 0xf;
+ 
+-            chip->ssg_cnt_of[0] = (chip->ssg_cnt_of[1] << 1) | cnt_of;
++            chip->ssg_cnt_of[0] = SHIFT_REGISTER(chip->ssg_cnt_of[1]) | cnt_of;
+ 
+             if (chip->ic)
+                 chip->ssg_sign[0] = 0;
+@@ -2459,7 +2465,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             if ((chip->ssg_noise_lfsr[1] & 0x1ffff) == 0)
+                 bit |= 1;
+ 
+-            chip->ssg_noise_lfsr[0] = (chip->ssg_noise_lfsr[1] << 1) | bit;
++            chip->ssg_noise_lfsr[0] = SHIFT_REGISTER(chip->ssg_noise_lfsr[1]) | bit;
+         }
+         else
+         {
+@@ -2878,7 +2884,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             kon_event = key_event && !chip->rss_keydm[1];
+             koff_event = key_event && chip->rss_keydm[1];
+ 
+-            chip->rss_ic[0] = (chip->rss_ic[1] << 1) | chip->ic;
++            chip->rss_ic[0] = SHIFT_REGISTER(chip->rss_ic[1]) | chip->ic;
+ 
+             ic = chip->ic || (chip->rss_ic[1] & 0x3f) != 0;
+ 
+@@ -2886,7 +2892,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             key_next = !ic && !koff_event && (key || kon_event);
+ 
+-            chip->rss_key[0] = (chip->rss_key[1] << 1) | key_next;
++            chip->rss_key[0] = SHIFT_REGISTER(chip->rss_key[1]) | key_next;
+ 
+             stop = (chip->rss_stop[1] & 0x20) != 0;
+ 
+@@ -2894,7 +2900,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             stop_next = !kon_event && (stop || ic || koff_event || eos);
+ 
+-            chip->rss_stop[0] = (chip->rss_stop[1] << 1) | stop_next;
++            chip->rss_stop[0] = SHIFT_REGISTER(chip->rss_stop[1]) | stop_next;
+ 
+ 
+ #ifdef FMOPNA_YM2610
+@@ -3395,8 +3401,8 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             read_sample = chip->read3 && chip->ad_is8;
+             write_sample = chip->write3 && chip->ad_is8;
+-            chip->ad_read_port_l[0] = (chip->ad_read_port_l[1] << 1) | read_sample;
+-            chip->ad_write_port_l[0] = (chip->ad_write_port_l[1] << 1) | write_sample;
++            chip->ad_read_port_l[0] = SHIFT_REGISTER(chip->ad_read_port_l[1]) | read_sample;
++            chip->ad_write_port_l[0] = SHIFT_REGISTER(chip->ad_write_port_l[1]) | write_sample;
+ 
+             chip->ad_rw_l[1] = chip->ad_rw_l[0];
+ 
+@@ -3418,7 +3424,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             chip->ad_w4[0] = (chip->ad_w4[1] && t1) || (chip->ad_addr_isend_l && p2);
+ #endif
+ 
+-            chip->ad_w2_l[0] = (chip->ad_w2_l[1] << 1) | chip->ad_w2[1];
++            chip->ad_w2_l[0] = SHIFT_REGISTER(chip->ad_w2_l[1]) | chip->ad_w2[1];
+ 
+             chip->ad_addr_isend_l2[0] = chip->ad_addr_isend_l;
+ 
+@@ -3428,7 +3434,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             t2 = (chip->ad_w2_l[1] & 16) != 0;
+ #endif
+ 
+-            chip->ad_w12[0] = chip->ad_w12[1] << 1;
++            chip->ad_w12[0] = SHIFT_REGISTER(chip->ad_w12[1]);
+             chip->ad_w12[0] |= t2;
+ 
+             chip->ad_w13[0] = (chip->ad_w12[1] & 3) == 1;
+@@ -3448,7 +3454,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             chip->ad_read_port_l[1] = chip->ad_read_port_l[0];
+             chip->ad_write_port_l[1] = chip->ad_write_port_l[0];
+ 
+-            chip->ad_rw_l[0] = chip->ad_rw_l[1] << 1;
++            chip->ad_rw_l[0] = SHIFT_REGISTER(chip->ad_rw_l[1]);
+             chip->ad_rw_l[0] |= (chip->ad_read_port_l[0] & 1) != 0 || (chip->ad_write_port_l[0] & 1) != 0;
+ 
+             chip->ad_rw_en = (chip->ad_rw_l[0] & 1) == 0 && (chip->ad_rw_l[0] & 2) != 0;
+@@ -3796,10 +3802,10 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+                 limit_val |= (chip->ad_reg_limit_h >> 5) & 7;
+             }
+ 
+-            chip->ad_stop_match[0] = chip->ad_stop_match[1] << 1;
++            chip->ad_stop_match[0] = SHIFT_REGISTER(chip->ad_stop_match[1]);
+             if (stop_val == chip->ad_address_cnt[3][1])
+                 chip->ad_stop_match[0] |= 1;
+-            chip->ad_limit_match[0] = chip->ad_limit_match[1] << 1;
++            chip->ad_limit_match[0] = SHIFT_REGISTER(chip->ad_limit_match[1]);
+             if (limit_val == chip->ad_address_cnt[3][1])
+                 chip->ad_limit_match[0] |= 1;
+ 
+@@ -3870,10 +3876,10 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+         if (chip->cclk2)
+         {
+-            chip->ad_end_sel[1] = chip->ad_end_sel[0] << 1;
++            chip->ad_end_sel[1] = SHIFT_REGISTER(chip->ad_end_sel[0]);
+             if (chip->ad_mem_ctrl & 16)
+                 chip->ad_end_sel[1] |= 1;
+-            chip->ad_start_sel[1] = chip->ad_start_sel[0] << 1;
++            chip->ad_start_sel[1] = SHIFT_REGISTER(chip->ad_start_sel[0]);
+             if (chip->ad_mem_ctrl & 32)
+                 chip->ad_start_sel[1] |= 1;
+             chip->ad_stop_match[1] = chip->ad_stop_match[0];
+@@ -4005,7 +4011,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             chip->ad_mem_w17[0] = of || (chip->ad_mem_w17[1] && w18);
+ 
+-            chip->ad_mem_rw_en[0] = chip->ad_mem_rw_en[1] << 1;
++            chip->ad_mem_rw_en[0] = SHIFT_REGISTER(chip->ad_mem_rw_en[1]);
+             chip->ad_mem_rw_en[0] |= chip->ad_rw_en;
+ 
+             chip->ad_mem_w20[0] = ((chip->ad_mem_rw_en[1] & 2) != 0 || chip->ad_start_l[2] || reset) ||
+@@ -4214,7 +4220,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             {
+                 stop_val = (chip->ad_reg_stop_h << 4) | ((chip->ad_reg_stop_l >> 4) & 15);
+             }
+-            chip->ad_stop_match[0] = chip->ad_stop_match[1] << 1;
++            chip->ad_stop_match[0] = SHIFT_REGISTER(chip->ad_stop_match[1]);
+             if (stop_val == chip->ad_address_cnt[1][1])
+                 chip->ad_stop_match[0] |= 1;
+ 
+@@ -4259,10 +4265,10 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+         }
+         if (chip->cclk2)
+         {
+-            chip->ad_end_sel[1] = chip->ad_end_sel[0] << 1;
++            chip->ad_end_sel[1] = SHIFT_REGISTER(chip->ad_end_sel[0]);
+             if (chip->ad_mem_ctrl & 4)
+                 chip->ad_end_sel[1] |= 1;
+-            chip->ad_start_sel[1] = chip->ad_start_sel[0] << 1;
++            chip->ad_start_sel[1] = SHIFT_REGISTER(chip->ad_start_sel[0]);
+             if (chip->ad_mem_ctrl & 8)
+                 chip->ad_start_sel[1] |= 1;
+             chip->ad_stop_match[1] = chip->ad_stop_match[0];
+@@ -4888,10 +4894,10 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             chip->ad_dsp_delta_sel[0] = chip->ad_dsp_ctrl == 1;
+ 
+-            chip->ad_dsp_w30_l[0] = chip->ad_dsp_w30_l[1] << 1;
++            chip->ad_dsp_w30_l[0] = SHIFT_REGISTER(chip->ad_dsp_w30_l[1]);
+             chip->ad_dsp_w30_l[0] |= w30;
+ 
+-            chip->ad_dsp_w31_l[0] = chip->ad_dsp_w31_l[1] << 1;
++            chip->ad_dsp_w31_l[0] = SHIFT_REGISTER(chip->ad_dsp_w31_l[1]);
+             chip->ad_dsp_w31_l[0] |= w31;
+ 
+             chip->ad_dsp_w36[0] = w35 >> 1;
+@@ -4914,15 +4920,15 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             chip->ad_dsp_mul_accm2 = accm2 & 0x1ff;
+ 
+-            chip->ad_dsp_w38[0] = chip->ad_dsp_w38[1] << 1;
++            chip->ad_dsp_w38[0] = SHIFT_REGISTER(chip->ad_dsp_w38[1]);
+             if (cnt1 != 0 && (chip->ad_dsp_mul_accm1[0] & 1) != 0)
+                 chip->ad_dsp_w38[0] |= 1;
+ 
+-            chip->ad_dsp_w41[0] = chip->ad_dsp_w41[1] << 1;
++            chip->ad_dsp_w41[0] = SHIFT_REGISTER(chip->ad_dsp_w41[1]);
+             if (chip->ad_dsp_ctrl == 11)
+                 chip->ad_dsp_w41[0] |= 1;
+ 
+-            chip->ad_dsp_w43[0] = (chip->ad_dsp_w43[1] << 1) | ((chip->ad_dsp_cnt1_run[1] & 3) == 2);
++            chip->ad_dsp_w43[0] = SHIFT_REGISTER(chip->ad_dsp_w43[1]) | ((chip->ad_dsp_cnt1_run[1] & 3) == 2);
+ 
+             chip->ad_dsp_w46[0] = (chip->ad_code_ctrl_l & 0x40) != 0;
+ 
+@@ -4938,8 +4944,8 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+             chip->ad_dsp_ctrl10_l = chip->ad_dsp_ctrl == 10;
+ #endif
+ 
+-            chip->ad_dsp_load_alu1[0] = chip->ad_dsp_load_alu1[1] << 1;
+-            chip->ad_dsp_load_alu2[0] = chip->ad_dsp_load_alu2[1] << 1;
++            chip->ad_dsp_load_alu1[0] = SHIFT_REGISTER(chip->ad_dsp_load_alu1[1]);
++            chip->ad_dsp_load_alu2[0] = SHIFT_REGISTER(chip->ad_dsp_load_alu2[1]);
+ 
+             chip->ad_dsp_load_alu1_h = (chip->ad_dsp_load_alu1[1] & 1) != 0
+ #ifdef FMOPNA_YM2608
+@@ -4981,7 +4987,7 @@ void FMOPNA_2612_Clock(fmopna_2612_t* chip, int clk)
+ 
+             chip->ad_dsp_cnt1[1] = chip->ad_dsp_cnt1[0];
+ 
+-            chip->ad_dsp_cnt1_run[1] = chip->ad_dsp_cnt1_run[0] << 1;
++            chip->ad_dsp_cnt1_run[1] = SHIFT_REGISTER(chip->ad_dsp_cnt1_run[0]);
+             if (chip->ad_dsp_cnt1[0] != 7)
+                 chip->ad_dsp_cnt1_run[1] |= 1;
+ 
+diff --git a/src/chips/nuked_lle/nopn2f.c b/src/chips/nuked_lle/nopn2f.c
+index 5a443e5..e036516 100644
+--- a/src/chips/nuked_lle/nopn2f.c
++++ b/src/chips/nuked_lle/nopn2f.c
+@@ -30,6 +30,12 @@
+ #include <stdlib.h>
+ #include "nopn2f.h"
+ 
++/* A shift register as it moves on by one bit. It is kept in an int, where the bits
++ * that have left the register of the chip go on to the end and out. C leaves the
++ * left shift of an int undefined once they get to the sign, and that of an
++ * unsigned int not. */
++#define SHIFT_REGISTER(reg) ((int)((unsigned int)(reg) << 1))
++
+ #define OPN_WRITEBUF_SIZE   2048
+ #define OPN_WRITEBUF_DELAY  1
+ #define RSM_FRAC 10
+@@ -169,7 +175,7 @@ void nopn2f_getsample_one_native(void *chip_p, short *sndptr)
+                         chip->sample_r = chip->dac_shifter;
+                 }
+ 
+-                chip->dac_shifter = (chip->dac_shifter << 1) | chip->chip.o_so;
++                chip->dac_shifter = SHIFT_REGISTER(chip->dac_shifter) | chip->chip.o_so;
+                 chip->o_lro = chip->chip.o_lro;
+             }
+ 
