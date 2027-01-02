@@ -17,6 +17,7 @@ jobs:
 
     steps:
       - name: Check out
+        shell: bash
         run: |
           git config --global core.autocrlf false
           git -c init.defaultBranch=main init --quiet
@@ -26,9 +27,11 @@ jobs:
           git submodule update --init --depth 1 --jobs 4
 
       - name: Set up the toolchain
+        shell: bash
         run: bash ci/setup.sh
 
       - name: Build OPMplug
+        shell: bash
         run: bash ci/build.sh adl-release avx2 -DADLplug_BUILD_OPM_PLUGIN=ON
 
       - name: Run OPM unit tests
