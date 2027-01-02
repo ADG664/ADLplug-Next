@@ -41,6 +41,16 @@ set -o pipefail
   "ndk;29.0.14206865" \
   "cmake;3.22.1"
 
+# The generated Gradle project signs debug APKs with this keystore and does not
+# create it.
+keystore="$HOME/.android/debug.keystore"
+if [[ ! -f "$keystore" ]]; then
+  mkdir -p "$(dirname "$keystore")"
+  keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
+    -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname "CN=Android Debug,O=Android,C=US"
+fi
+
 for chip in adl opn; do
   preset="${chip}-debug"
   cmake --preset "$preset" \
