@@ -4,28 +4,64 @@
 #pragma once
 #include "JuceHeader.h"
 #include "ui/main_component.h"
+#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
-// The layout of a touch screen, in two pages: one to play, with the controls of
-// the bank and the part above a large keyboard, and one with the desktop
-// interface to edit. The main component keeps its own size and positions, and
-// is scaled and clipped to show the part that is wanted, without its keyboard:
-// the one here spans the screen, as the background does.
+// The settings of the audio and MIDI devices, over the whole screen, which may
+// be too low for them: they scroll.
+class Audio_Settings_Panel : public Component {
+public:
+    explicit Audio_Settings_Panel(StandalonePluginHolder &holder)
+        : holder_(holder),
+          selector_(holder.deviceManager, 0, 0, 2, 2, true, false, true, false)
+    {
+        setOpaque(true);
+        selector_.setSize(520, 600);
+        viewport_.setViewedComponent(&selector_, false);
+        viewport_.setScrollOnDragMode(Viewport::ScrollOnDragMode::all);
+        addAndMakeVisible(viewport_);
+        close_.onClick = [this] {
+            holder_.saveAudioDeviceState();
+            setVisible(false);
+        };
+        addAndMakeVisible(close_);
+    }
+
+    void paint(Graphics &g) override
+    {
+        g.fillAll(findColour(ResizableWindow::backgroundColourId));
+    }
+
+    void resized() override
+    {
+        Rectangle<int> area = getLocalBounds().reduced(8);
+        close_.setBounds(area.removeFromRight(96).removeFromTop(40));
+        viewport_.setBounds(area.withSizeKeepingCentre(jmin(area.getWidth(), 540), area.getHeight()));
+    }
+
+private:
+    StandalonePluginHolder &holder_;
+    AudioDeviceSelectorComponent selector_;
+    Viewport viewport_;
+    TextButton close_ {"Close"};
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Audio_Settings_Panel)
+};
+
+// The layout of a touch screen: the desktop interface above a keyboard which
+// spans the screen. The main component keeps its own size and positions, and is
+// scaled and clipped to show all that is above its own keyboard. Its background
+// carries on to the edges of the screen.
 class Mobile_Layout : public Component {
 public:
     explicit Mobile_Layout(Main_Component &main)
         : main_(main), keyboard_(main.keyboard_state(), MidiKeyboardComponent::horizontalKeyboard)
     {
-        for (TextButton *button : {&btn_play_, &btn_edit_}) {
-            button->setClickingTogglesState(true);
-            button->setRadioGroupId(1);
-            addAndMakeVisible(button);
-        }
-        btn_play_.setToggleState(true, dontSendNotification);
-        btn_play_.onClick = [this] { resized(); };
-        btn_edit_.onClick = [this] { resized(); };
-        addAndMakeVisible(strip_);
+        addAndMakeVisible(clip_);
+        clip_.addAndMakeVisible(main_);
         addAndMakeVisible(keyboard_);
         keyboard_.setLowestVisibleKey(48);
+        btn_audio_.onClick = [this] { show_audio_settings(); };
+        addAndMakeVisible(btn_audio_);
     }
 
     // The keyboard plays the part that is selected.
@@ -34,8 +70,6 @@ public:
         keyboard_.setMidiChannel(static_cast<int>(main_.midi_channel()) + 1);
     }
 
-    // The background of the main component, carried on to the edges of the
-    // screen.
     void paint(Graphics &g) override
     {
 #if defined(ADLPLUG_OPL3)
@@ -44,7 +78,7 @@ public:
         const Colour from(0xff8b3f4b), to(0xff602731);
 #endif
         const AffineTransform transform = main_.getTransform()
-            .translated(strip_.getPosition().toFloat());
+            .translated(clip_.getPosition().toFloat());
         g.addTransform(transform);
         g.setGradientFill(ColourGradient(from, 150.0f, 50.0f, to, 800.0f, 600.0f, true));
         g.fillRect(getLocalBounds().toFloat().transformedBy(transform.inverted()));
@@ -53,42 +87,40 @@ public:
     void resized() override
     {
         Rectangle<int> area = getLocalBounds();
-        const bool play = btn_play_.getToggleState();
+        // All of the desktop layout but its keyboard.
+        const float shown_width = 800.0f, shown_height = 516.0f;
+        const float scale = jmin(static_cast<float>(area.getWidth()) / shown_width,
+                                 static_cast<float>(area.getHeight()) * (shown_height / 600.0f) / shown_height);
 
-        // The part of the main component that the page shows: the bank, part
-        // and volume, or all that is above its keyboard.
-        const Rectangle<float> shown = play ? Rectangle<float>(8, 68, 562, 68)
-                                            : Rectangle<float>(0, 0, 800, 516);
-        // The editing page divides the height as the desktop layout does, with
-        // a little more for the keys.
-        const float share = play ? 0.4f : shown.getHeight() / 600.0f;
-        const float scale = jmin(
-            static_cast<float>(area.getWidth() - 2 * tab_width) / shown.getWidth(),
-            static_cast<float>(area.getHeight()) * share / shown.getHeight());
+        const Rectangle<int> top = area.removeFromTop(roundToInt(shown_height * scale));
+        clip_.setBounds(top.withSizeKeepingCentre(roundToInt(shown_width * scale), top.getHeight()));
+        main_.setTransform(AffineTransform::scale(scale));
 
-        Rectangle<int> top = area.removeFromTop(roundToInt(shown.getHeight() * scale));
-        strip_.setBounds(top.withSizeKeepingCentre(roundToInt(shown.getWidth() * scale),
-                                                   top.getHeight()));
-        strip_.addAndMakeVisible(main_);
-        main_.setTransform(AffineTransform::translation(-shown.getX(), -shown.getY()).scaled(scale));
-
-        Rectangle<int> tabs = top.removeFromLeft(tab_width);
-        btn_play_.setBounds(tabs.removeFromTop(tabs.getHeight() / 2).reduced(4));
-        btn_edit_.setBounds(tabs.reduced(4));
-
+        btn_audio_.setBounds(8, 8, 72, 36);
         keyboard_.setBounds(area);
-        // White keys on the screen: two octaves to play, four while editing.
-        keyboard_.setKeyWidth(static_cast<float>(area.getWidth()) / (play ? 15.0f : 29.0f));
+        // Four octaves of white keys, and one.
+        keyboard_.setKeyWidth(static_cast<float>(area.getWidth()) / 29.0f);
+        if (settings_)
+            settings_->setBounds(getLocalBounds());
         repaint();
     }
 
 private:
-    static constexpr int tab_width = 56;
+    void show_audio_settings()
+    {
+        StandalonePluginHolder *holder = StandalonePluginHolder::getInstance();
+        if (holder == nullptr)
+            return;
+        settings_ = std::make_unique<Audio_Settings_Panel>(*holder);
+        addAndMakeVisible(*settings_);
+        settings_->setBounds(getLocalBounds());
+    }
+
     Main_Component &main_;
-    TextButton btn_play_ {"Play"};
-    TextButton btn_edit_ {"Edit"};
-    Component strip_;
+    Component clip_;
     MidiKeyboardComponent keyboard_;
+    TextButton btn_audio_ {"Audio"};
+    std::unique_ptr<Audio_Settings_Panel> settings_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Mobile_Layout)
 };

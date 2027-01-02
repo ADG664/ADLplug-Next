@@ -112,6 +112,24 @@ for chip in OPL3 OPN2; do
   mkdir -p build/android-apk
   cp "$apk" "build/android-apk/$output.apk"
   unzip -t "build/android-apk/$output.apk" >/dev/null
+  # The last -O of a command is the one in effect: the debug build asks for -O0
+  # first.
+  python3 - "build/android-project/$output/Builds/Android/app/.cxx" <<'CHECK'
+import json, pathlib, re, shlex, sys
+databases = list(pathlib.Path(sys.argv[1]).rglob("compile_commands.json"))
+checked = 0
+for database in databases:
+    for entry in json.loads(database.read_text()):
+        if "CMakeFiles/juce_jni.dir" not in entry["command"] or not entry["file"].endswith((".cc", ".cpp")):
+            continue
+        levels = [a for a in shlex.split(entry["command"]) if re.fullmatch(r"-O\w+", a)]
+        if not levels or levels[-1] != "-O3":
+            sys.exit(f"error: {entry['file']} is not built with -O3: {levels}")
+        checked += 1
+if not checked:
+    sys.exit("error: found no compile commands of juce_jni to check")
+print(f"{checked} files of juce_jni are built with -O3")
+CHECK
   # JUCE looks these up by name when the app starts.
   lib=$(mktemp)
   unzip -p "build/android-apk/$output.apk" lib/arm64-v8a/libjuce_jni.so >"$lib"

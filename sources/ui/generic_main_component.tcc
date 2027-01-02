@@ -51,6 +51,50 @@ static constexpr bool prefer_native_file_dialog = true;
 static constexpr bool prefer_native_file_dialog = false;
 #endif
 
+#if JUCE_ANDROID
+// The file chooser of Android gives a document rather than a path. It is copied
+// to and from a file of the same name in the app's own directory, which the
+// loading and saving code can read and write.
+static File chooser_temporary_file(const URL &document)
+{
+    const String name = File::createLegalFileName(
+        AndroidDocument::fromDocument(document).getInfo().getName());
+    return File::getSpecialLocation(File::tempDirectory)
+        .getChildFile(name.isNotEmpty() ? name : String("document"));
+}
+
+static File chosen_file_to_open(const FileChooser &chooser)
+{
+    const URL url = chooser.getURLResult();
+    if (url.isEmpty())
+        return {};
+    const File file = chooser_temporary_file(url);
+    file.deleteFile();
+    const std::unique_ptr<InputStream> input = AndroidDocument::fromDocument(url).createInputStream();
+    FileOutputStream output(file);
+    // No bank or instrument is as large as this; the loader refuses what is.
+    if (input != nullptr && output.openedOk())
+        output.writeFromInputStream(*input, 8 * 1024 * 1024);
+    return file;
+}
+
+static void copy_to_chosen_document(const File &file, const URL &url)
+{
+    MemoryBlock data;
+    std::unique_ptr<OutputStream> output;
+    if (file.loadFileAsData(data))
+        output = AndroidDocument::fromDocument(url).createOutputStream();
+    if (output == nullptr || !output->write(data.getData(), data.getSize()))
+        AlertWindow::showMessageBoxAsync(
+            AlertWindow::WarningIcon, "Error saving", "The file could not be written.");
+}
+#else
+static File chosen_file_to_open(const FileChooser &chooser)
+{
+    return chooser.getResult();
+}
+#endif
+
 template <class T>
 inline T *Generic_Main_Component<T>::self()
 {
@@ -908,7 +952,7 @@ void Generic_Main_Component<T>::finish_load_bank(int selection)
         file_chooser_ = std::make_unique<FileChooser>(
             TRANS("Load bank..."), bank_directory_, bank_file_filter, prefer_native_file_dialog);
         file_chooser_->launchAsync(open_flags, [safe](const FileChooser &chooser) {
-            const File file = chooser.getResult();
+            const File file = chosen_file_to_open(chooser);
             if (safe == nullptr || file == File())
                 return;
             safe->change_bank_directory(file.getParentDirectory());
@@ -926,7 +970,7 @@ void Generic_Main_Component<T>::finish_load_bank(int selection)
         file_chooser_ = std::make_unique<FileChooser>(
             TRANS("Load instrument..."), bank_directory_, ins_file_filter, prefer_native_file_dialog);
         file_chooser_->launchAsync(open_flags, [safe, program_selection](const FileChooser &chooser) {
-            const File file = chooser.getResult();
+            const File file = chosen_file_to_open(chooser);
             if (safe == nullptr || file == File())
                 return;
             safe->change_bank_directory(file.getParentDirectory());
@@ -1058,6 +1102,14 @@ void Generic_Main_Component<T>::finish_save_bank(int selection)
         file_chooser_ = std::make_unique<FileChooser>(
             TRANS("Save bank..."), initial_file, bank_file_filter, prefer_native_file_dialog);
         file_chooser_->launchAsync(save_flags, [safe, bank_file_extension](const FileChooser &chooser) {
+#if JUCE_ANDROID
+            if (safe != nullptr && !chooser.getURLResult().isEmpty()) {
+                const URL url = chooser.getURLResult();
+                const File file = chooser_temporary_file(url).withFileExtension(bank_file_extension);
+                safe->save_bank(file);
+                copy_to_chosen_document(file, url);
+            }
+#else
             if (safe == nullptr || chooser.getResult() == File())
                 return;
             const File file = chooser.getResult().withFileExtension(bank_file_extension);
@@ -1067,6 +1119,7 @@ void Generic_Main_Component<T>::finish_save_bank(int selection)
                 safe->change_bank_directory(file.getParentDirectory());
                 safe->save_bank(file);
             });
+#endif
         });
     }
     else if (selection == 2) {
@@ -1081,6 +1134,14 @@ void Generic_Main_Component<T>::finish_save_bank(int selection)
             TRANS("Save instrument..."), bank_directory_, ins_file_filter, prefer_native_file_dialog);
         file_chooser_->launchAsync(save_flags,
             [safe, program_selection, ins_file_extension](const FileChooser &chooser) {
+#if JUCE_ANDROID
+                if (safe != nullptr && !chooser.getURLResult().isEmpty()) {
+                    const URL url = chooser.getURLResult();
+                    const File file = chooser_temporary_file(url).withFileExtension(ins_file_extension);
+                    safe->save_single_instrument(static_cast<std::uint32_t>(program_selection - 1), file);
+                    copy_to_chosen_document(file, url);
+                }
+#else
                 if (safe == nullptr || chooser.getResult() == File())
                     return;
                 const File file = chooser.getResult().withFileExtension(ins_file_extension);
@@ -1090,6 +1151,7 @@ void Generic_Main_Component<T>::finish_save_bank(int selection)
                     safe->change_bank_directory(file.getParentDirectory());
                     safe->save_single_instrument(static_cast<std::uint32_t>(program_selection - 1), file);
                 });
+#endif
             });
     }
 }

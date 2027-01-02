@@ -54,6 +54,9 @@ endmacro()
 # The synthesis code cannot keep up with real time without optimisation, and
 # the APK is a debug build.
 add_compile_options(-O3)
+# That reaches the targets made from here on, not juce_jni, which holds JUCE and
+# the plugin and is made before this file is included.
+target_compile_options(juce_jni PRIVATE -O3)
 
 set(WITH_MIDI_SEQUENCER OFF CACHE BOOL "" FORCE)
 set(WITH_XMI_SUPPORT OFF CACHE BOOL "" FORCE)
