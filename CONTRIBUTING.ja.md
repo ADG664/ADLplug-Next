@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 SPDX-License-Identifier: GPL-3.0-or-later
 
 このファイルは，CONTRIBUTING.md の日本語版で，ADLplug-Next の一部です．SPDX の行は，著作権者とライセンスを REUSE 仕様の機械可読な形式で示しています．ライセンスは，GNU General Public License バージョン 3 またはそれ以降のバージョン（LICENSES/GPL-3.0-or-later.txt）です．
@@ -27,7 +27,7 @@ Issue，プルリクエスト，Discussions は，英語か日本語で書いて
 - 何をしたか，どうなると思ったか，実際にはどうなったか
 - 関係するプロジェクト，バンク，楽器のファイル（共有できる場合）
 
-悪用できるおそれのある不具合（プラグインがクラッシュしたり，読んではいけないメモリを読んだりするファイルなど）は，公開の Issue ではなく，Yuma Kakei にメール（yumasansansan@gmail.com）で報告してください．必要であれば，OpenPGP 鍵（フィンガープリント `6BA5 7BD3 DF9F A0AC 0975 B1FB A87C 68D2 712A E478`）で暗号化してください．鍵は，[yumakakei.jp](https://yumakakei.jp/.well-known/pgp-key.txt)，[keys.openpgp.org](https://keys.openpgp.org/search?q=6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478)，[keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?search=0x6BA57BD3DF9FA0AC0975B1FBA87C68D2712AE478&fingerprint=on&op=index) から入手できます．
+悪用できるおそれのある不具合（ファイルを開くと，プラグインがクラッシュしたり，読んではいけないメモリを読んだりするものなど）は，公開の Issue ではなく，[セキュリティポリシー](SECURITY.ja.md) の方法で，非公開で報告してください．
 
 ## プルリクエスト
 
@@ -47,6 +47,10 @@ Issue，プルリクエスト，Discussions は，英語か日本語で書いて
 
 - 貢献について，AI を使ったことを書いてはなりません（MUST NOT）．AI のモデルやツールを作者や共著者として挙げること（`Co-authored-by` の行など）も，コミット，プルリクエスト，コメントでそれに触れることも含みます．
 - コミット，push，プルリクエストの作成は，AI のエージェントではなく，人が行わなければなりません（MUST）．署名つきのコミットは，人がそのコミットを作り，確かめたことを示すものです．
+
+## リリース
+
+リリースはメンテナーが行います．手順は [docs/releasing.ja.md](docs/releasing.ja.md) にまとめています．
 
 ## ライセンス
 

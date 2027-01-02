@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+# SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # This file is part of ADLplug-Next. The SPDX lines name its copyright holder
@@ -142,6 +142,26 @@ adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0015-ym3812-lle-a-write-to-a-full-buffer-waits-for-room.patch")
 adlplug_patch("thirdparty/libADLMIDI"
   "patches/libADLMIDI/0016-ymfm-a-write-to-a-full-queue-waits-for-room.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0017-arpeggiation-takes-the-note-that-plays-on-its-chip-channel.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0018-a-note-let-go-under-the-pedal-gets-no-new-user.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0019-java-every-place-in-a-table-is-in-the-table.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0020-ymf262-lle-a-shift-register-shifts-in-an-unsigned-type.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0021-ymf262-lle-the-phase-has-the-nineteen-bits-of-the-chip.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0022-ym3812-lle-and-ymf262-lle-the-sample-rate-is-scaled-in-64-bits.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0023-the-sostenuto-pedal-leaves-a-note-alone-while-its-key-is-down.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0024-two-notes-of-one-key-that-share-a-chip-channel-share-its-user-to-the-end.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0025-a-note-off-is-for-a-note-that-has-not-had-one.patch")
+adlplug_patch("thirdparty/libADLMIDI"
+  "patches/libADLMIDI/0026-a-reset-and-all-sound-off-end-the-notes-that-a-pedal-holds.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0001-the-resampler-runs-the-chip-at-the-rate-asked-for.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
@@ -168,3 +188,19 @@ adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0012-lle-a-write-to-a-full-buffer-waits-for-room.patch")
 adlplug_patch("thirdparty/libOPNMIDI"
   "patches/libOPNMIDI/0013-ymfm-a-write-to-a-full-queue-waits-for-room.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0014-arpeggiation-takes-the-note-that-plays-on-its-chip-channel.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0015-a-note-let-go-under-the-pedal-gets-no-new-user.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0016-gens-the-lfo-counts-in-an-unsigned-type.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0017-lle-a-shift-register-shifts-in-an-unsigned-type.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0018-the-sostenuto-pedal-leaves-a-note-alone-while-its-key-is-down.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0019-two-notes-of-one-key-that-share-a-chip-channel-share-its-user-to-the-end.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0020-a-note-off-is-for-a-note-that-has-not-had-one.patch")
+adlplug_patch("thirdparty/libOPNMIDI"
+  "patches/libOPNMIDI/0021-a-reset-and-all-sound-off-end-the-notes-that-a-pedal-holds.patch")

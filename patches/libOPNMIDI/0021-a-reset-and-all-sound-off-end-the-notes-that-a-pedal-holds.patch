@@ -1,0 +1,48 @@
+SPDX-FileCopyrightText: 2010-2014 Joel Yliluoma <bisqwit@iki.fi>
+SPDX-FileCopyrightText: 2017-2026 Vitaly Novichkov <admin@wohlnet.ru>
+SPDX-FileCopyrightText: 2027 Yuma Kakei <yumasansansan@gmail.com>
+SPDX-License-Identifier: GPL-3.0-or-later
+
+A reset and All Sound Off end the notes that a pedal holds
+
+A note whose key is up and that the sustain or the sostenuto pedal holds is no longer among the active notes, which are all that realTime_ResetState() and All Sound Off (CC 120) ended. Such a note went on sounding after either. After a reset, which puts the pedals up, it did so with nothing left that would end it, unless the pedal was moved again. A note whose key was down was taken over by the pedal as it was let go, and went on as well, with All Sound Off under either pedal and with a reset under the sostenuto pedal.
+
+Both now end what the pedals hold too, All Sound Off without letting it fade out, as it does with the other notes. All Notes Off (CC 123) leaves them to the pedals, as MIDI has it.
+
+This is ADLplug-Next's own patch, applied to the submodule by cmake/Patches.cmake when CMake configures, and it goes away once the change is upstream.
+
+diff --git a/src/opnmidi_midiplay.cpp b/src/opnmidi_midiplay.cpp
+index 5cccef5..86cfca8 100644
+--- a/src/opnmidi_midiplay.cpp
++++ b/src/opnmidi_midiplay.cpp
+@@ -306,6 +306,9 @@ void OPNMIDIplay::realTime_ResetState()
+         noteUpdateAll(uint16_t(ch), Upd_Off);
+     }
+ 
++    // The pedals are up now, and hold no note any more
++    killSustainingNotes(-1, -1, OpnChannel::LocationData::Sustain_ANY);
++
+     synth.m_masterVolume = MasterVolumeDefault;
+ }
+ 
+@@ -776,6 +779,20 @@ void OPNMIDIplay::realTime_Controller(uint8_t channel, uint8_t type, uint8_t val
+ 
+     case 120: // All sounds off
+         noteUpdateAll(channel, Upd_OffMute);
++        // Those that a pedal holds as well
++        for(uint32_t c = 0; c < m_synth->m_numChannels; ++c)
++        {
++            if(m_chipChannels[c].users.empty())
++                continue;
++
++            killSustainingNotes(channel, static_cast<int32_t>(c), OpnChannel::LocationData::Sustain_ANY);
++
++            if(m_chipChannels[c].users.empty())
++            {
++                m_synth->touchNote(c, 0);
++                m_chipChannels[c].koff_time_until_neglible_us = 0;
++            }
++        }
+         break;
+ 
+     case 123: // All notes off

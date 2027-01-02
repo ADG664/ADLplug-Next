@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Yuma Kakei <yumasansansan@gmail.com>
+# SPDX-FileCopyrightText: 2026-2027 Yuma Kakei <yumasansansan@gmail.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # This file is part of ADLplug-Next. The SPDX lines name its copyright holder
@@ -14,20 +14,20 @@
 # host takes a 1.99.N bundle for a newer one than any 2.x; the release notes are
 # to ask those who put a 1.99.N bundle in place by hand to remove it.
 #
-# main makes development builds, numbered from the git history: 2.1.N, where N
-# counts the commits of main since bc9a041, the last of the builds numbered
-# 1.99.N (whose N counted the commits since a488abe, the last commit of
-# upstream ADLplug, up to 1.99.99). When a release branch is cut from main, main
-# goes on with the next odd minor number, counting from the commit the branch
-# was cut at: ADLplug_VERSION_BASE and ADLplug_VERSION_FIRST_MINOR below say
-# where main counts from.
+# main makes development builds, numbered from the git history: 2.3.N, where N
+# counts the commits of main since 61a3b85, at which the release branch 2.2 was
+# cut; a merge counts as one. Before that they were 2.1.N, since bc9a041, and
+# 1.99.N, since a488abe, the last commit of upstream ADLplug, up to 1.99.99. When
+# a release branch is cut from main, main goes on with the next odd minor number,
+# counting from the commit the branch was cut at: ADLplug_VERSION_BASE and
+# ADLplug_VERSION_FIRST_MINOR below say where main counts from.
 #
 # JUCE packs the minor and the patch number into eight bits each of the version
 # code (JucePlugin_VersionCode: the version of the Audio Units, and what
 # sources/plugin_version.h reads the development bits from) without checking
-# them, so a patch number of 256 would carry into the minor one: 2.1.256 would
-# be 2.2.0. When N reaches 256 the builds go on as 2.3.(N - 256), then as
-# 2.5.(N - 512), and so on, still odd and still rising; a release then takes
+# them, so a patch number of 256 would carry into the minor one: 2.3.256 would
+# be 2.4.0. When N reaches 256 the builds go on as 2.5.(N - 256), then as
+# 2.7.(N - 512), and so on, still odd and still rising; a release then takes
 # the even minor number above the last of them.
 #
 # A release branch, such as 2.2, holds its version here instead, in
@@ -40,7 +40,7 @@
 # that a tag names the version of its commit (ci/publish.sh).
 #
 # The version to show adds to a development version the time of the commit, in
-# UTC, and its hash: 2.1.N+YYYYMMDD.HHMM.git<hash> on main, 2.2.1+... on a
+# UTC, and its hash: 2.3.N+YYYYMMDD.HHMM.git<hash> on main, 2.2.1+... on a
 # release branch between releases. A release shows its number alone. A commit
 # gives the same version however often it is built. Without git or the history,
 # as in an archive of the sources or a shallow clone, main's version is
@@ -51,8 +51,8 @@
 # before project().
 
 # Where main counts its commits from, and the odd minor number of its first 256.
-set(ADLplug_VERSION_BASE "bc9a041")
-set(ADLplug_VERSION_FIRST_MINOR 1)
+set(ADLplug_VERSION_BASE "61a3b85")
+set(ADLplug_VERSION_FIRST_MINOR 3)
 # The version of a release branch, which main has none of.
 set(ADLplug_VERSION_RELEASE "")
 
