@@ -22,6 +22,7 @@
 class AdlplugAudioProcessor;
 class Custom_Look_And_Feel;
 class Main_Component;
+class Mobile_Layout;
 struct Parameter_Block;
 class Configuration;
 
@@ -44,6 +45,8 @@ private:
     std::unique_ptr<Custom_Look_And_Feel> lnf_;
     std::unique_ptr<Main_Component> main_;
     std::unique_ptr<TooltipWindow> tooltip_window_;
+    // Only on Android; it refers to the main component.
+    std::unique_ptr<Mobile_Layout> mobile_;
     // Declared last, destroyed first: it calls into the main component.
     std::unique_ptr<Timer> notification_timer_;
 

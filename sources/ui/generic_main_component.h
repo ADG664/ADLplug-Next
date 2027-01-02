@@ -62,6 +62,10 @@ public:
 
     void setup_generic_components();
 
+    // For a second keyboard, which plays as the one of this component does.
+    MidiKeyboardState &keyboard_state() noexcept { return midi_kb_state_; }
+    unsigned midi_channel() const noexcept { return midichannel_; }
+
     void request_state_from_processor();
 
     bool is_percussion_channel(unsigned channel) const;

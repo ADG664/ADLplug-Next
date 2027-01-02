@@ -23,6 +23,9 @@
 #include "ui/look_and_feel.h"
 #include "utility/functional_timer.h"
 #include "utility/name_field.h"
+#if JUCE_ANDROID
+#include "ui/mobile_layout.h"
+#endif
 #include <cassert>
 
 AdlplugAudioProcessorEditor::AdlplugAudioProcessorEditor(AdlplugAudioProcessor &p, Parameter_Block &pb)
@@ -39,6 +42,10 @@ AdlplugAudioProcessorEditor::AdlplugAudioProcessorEditor(AdlplugAudioProcessor &
 
     main_ = std::make_unique<Main_Component>(p, pb, *conf_);
     addAndMakeVisible(*main_);
+#if JUCE_ANDROID
+    mobile_ = std::make_unique<Mobile_Layout>(*main_);
+    addAndMakeVisible(*mobile_);
+#endif
 
     // Make sure that before the constructor has finished, you've set the
     // editor's size to whatever you need it to be.
@@ -70,10 +77,8 @@ void AdlplugAudioProcessorEditor::paint(Graphics &g)
 void AdlplugAudioProcessorEditor::resized()
 {
 #if JUCE_ANDROID
-    // The window fills the screen, whatever its size, and the layout has fixed
-    // positions: scale it as a whole to fit.
-    main_->setTransform(RectanglePlacement(RectanglePlacement::centred)
-        .getTransformToFit(main_->getLocalBounds().toFloat(), getLocalBounds().toFloat()));
+    // The window fills the screen, whatever its size.
+    mobile_->setBounds(getLocalBounds());
 #else
     main_->setBounds(getLocalBounds());
 #endif
@@ -83,6 +88,9 @@ void AdlplugAudioProcessorEditor::process_notifications()
 {
     const AdlplugAudioProcessor &proc = proc_;
     Main_Component &main = *main_;
+#if JUCE_ANDROID
+    mobile_->update_channel();
+#endif
     const std::shared_ptr<Simple_Fifo> queue = proc.message_queue_to_ui();
 
     if (!queue)
