@@ -104,7 +104,7 @@ def create_jucer(chip: str, project_dir: Path, version: str) -> Path:
             "pluginManufacturerCode": "YmKk",
             "pluginCode": plugin_code,
             "pluginCharacteristicsValue": "pluginIsSynth,pluginWantsMidiIn",
-            "defines": "JUCE_STRICT_REFCOUNTEDPOINTER=1\nJUCE_USE_ANDROID_OPENSLES=1\nJUCE_WEB_BROWSER=0\nJUCE_USE_CURL=0\nJUCE_USE_FLAC=0\nJUCE_USE_OGGVORBIS=0\nJUCE_USE_OPUS=0\nJUCE_USE_WEBP=0\nJUCE_USE_MP3AUDIOFORMAT=0\nJUCE_USE_WINDOWS_MEDIA_FORMAT=0",
+            "defines": "JUCE_STRICT_REFCOUNTEDPOINTER=1\nJUCE_WEB_BROWSER=0\nJUCE_USE_CURL=0\nJUCE_USE_FLAC=0\nJUCE_USE_OGGVORBIS=0\nJUCE_USE_OPUS=0\nJUCE_USE_WEBP=0\nJUCE_USE_MP3AUDIOFORMAT=0\nJUCE_USE_WINDOWS_MEDIA_FORMAT=0",
             "jucerFormatVersion": "1",
         },
     )
