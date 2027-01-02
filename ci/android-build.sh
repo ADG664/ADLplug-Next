@@ -31,10 +31,21 @@ export ANDROID_SDK_ROOT="$android_sdk"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 
 git submodule update --init --depth 1 --jobs 4
-# Offer Java's AudioTrack beside Oboe. Reversing it succeeds if it is applied.
-patch="$root/ci/android-juce-audiotrack.patch"
-git -C thirdparty/JUCE apply --reverse --check "$patch" 2>/dev/null ||
-  git -C thirdparty/JUCE apply "$patch"
+# Offer Java's AudioTrack beside Oboe: JUCE leaves it out where Oboe works.
+# Done by the text, whatever the line endings of the checkout are.
+python3 - <<'PATCH'
+import pathlib, re
+path = pathlib.Path("thirdparty/JUCE/modules/juce_audio_devices/audio_io/juce_AudioIODeviceType.cpp")
+text = path.read_bytes()
+rule = re.compile(rb"    #if JUCE_USE_ANDROID_OBOE\r?\n     if \(isOboeAvailable\(\)\)\r?\n"
+                  rb"         return nullptr;\r?\n    #endif\r?\n")
+text, count = rule.subn(b"", text)
+if count != 1 and b"return new AndroidAudioIODeviceType();" not in text:
+    raise SystemExit("error: JUCE no longer has the AudioTrack device type")
+if count == 0 and b"if (isOboeAvailable())\r\n         return nullptr;" in text:
+    raise SystemExit("error: could not enable the AudioTrack device type")
+path.write_bytes(text)
+PATCH
 set +o pipefail
 yes | "$sdkmanager" --licenses >/dev/null
 set -o pipefail
