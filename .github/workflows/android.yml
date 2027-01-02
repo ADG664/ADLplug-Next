@@ -44,7 +44,7 @@ jobs:
         run: bash ci/setup.sh
 
       - name: Set up the headless display
-        run: sudo apt-get install -y -qq xvfb
+        run: sudo apt-get install -y -qq xvfb libcurl4-openssl-dev
 
       - name: Build APKs
         run: bash ci/android-build.sh
