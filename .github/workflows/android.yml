@@ -38,7 +38,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@035682743ab223ec9c6169af09811dff8247e520
         with:
-          packages: platform-tools,platforms;android-35,build-tools;35.0.0,ndk;28.1.13356709,cmake;3.22.1
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;28.1.13356709 cmake;3.22.1
 
       - name: Set up the native toolchain
         run: bash ci/setup.sh
