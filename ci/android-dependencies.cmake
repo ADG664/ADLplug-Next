@@ -103,7 +103,7 @@ if(ADLPLUG_ANDROID_CHIP STREQUAL "OPL3")
     POSITION_INDEPENDENT_CODE ON)
   target_include_directories(adlplug-opl3-core SYSTEM PRIVATE
     "${ADLPLUG_ANDROID_ROOT}/thirdparty/libADLMIDI/src/chips")
-  target_link_libraries(ADLMIDI_static PRIVATE adlplug-opl3-core)
+  target_link_libraries(ADLMIDI_static PRIVATE $<BUILD_INTERFACE:adlplug-opl3-core>)
   target_link_libraries(juce_jni ADLMIDI_static wopl)
 else()
   set(ADLplug_NAME "OPNplug-Next")
