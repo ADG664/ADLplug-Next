@@ -799,25 +799,6 @@ Main_Component::Main_Component (AdlplugAudioProcessor &proc, Parameter_Block &pb
             cb_volmodel->addItem(strings[i], i + 1);
     }
     cb_volmodel->setScrollWheelEnabled(true);
-#if JUCE_ANDROID
-    // A touch screen is wider than the desktop layout, and has its keyboard on a
-    // page of its own: what was under the operators stands in a column instead.
-    lbl_info->setBounds(790, 72, 188, 36);
-    label19->setBounds(794, 168, 104, 20);
-    sl_veloffset->setBounds(900, 168, 74, 20);
-    label22->setBounds(796, 320, 106, 20);
-    cb_volmodel->setBounds(844, 342, 128, 20);
-    btn_deep_tremolo->setBounds(798, 376, 15, 15);
-    label20->setBounds(814, 376, 86, 15);
-    btn_deep_vibrato->setBounds(798, 398, 15, 15);
-    label21->setBounds(814, 398, 82, 15);
-    btn_mt32->setBounds(798, 420, 15, 15);
-    lbl_mt32->setBounds(814, 420, 46, 15);
-    for (Component *hidden : std::initializer_list<Component *> {
-             midi_kb.get(), btn_keymap.get(), btn_octave_up.get(), btn_octave_down.get()})
-        hidden->setVisible(false);
-    setSize(994, 450);
-#endif
     //[/Constructor]
 }
 
@@ -910,11 +891,7 @@ void Main_Component::paint (Graphics& g)
     g.fillAll (Colour (0xff323e44));
 
     {
-#if JUCE_ANDROID
-        const int x = 0, y = 0, width = 994, height = 450;
-#else
         const int x = 0, y = 0, width = 800, height = 600;
-#endif
         const Colour fillColour1 = Colour (0xff3f6a8b), fillColour2 = Colour (0xff274c70);
         //[UserPaintCustomArguments] Customize the painting arguments here..
         //[/UserPaintCustomArguments]
@@ -1021,13 +998,8 @@ void Main_Component::paint (Graphics& g)
     }
 
     {
-#if JUCE_ANDROID
-        const int x = 790, y = 132, width = 188, height = 30;
-        const String text (TRANS("Misc"));
-#else
         const int x = 300, y = 444, width = 188, height = 30;
         const String text (TRANS("Misc"));
-#endif
         const Colour fillColour = Colours::aliceblue;
         //[UserPaintCustomArguments] Customize the painting arguments here..
         //[/UserPaintCustomArguments]
@@ -1038,13 +1010,8 @@ void Main_Component::paint (Graphics& g)
     }
 
     {
-#if JUCE_ANDROID
-        const int x = 790, y = 288, width = 188, height = 30;
-        const String text (TRANS("Global"));
-#else
         const int x = 504, y = 422, width = 270, height = 30;
         const String text (TRANS("Global"));
-#endif
         const Colour fillColour = Colours::aliceblue;
         //[UserPaintCustomArguments] Customize the painting arguments here..
         //[/UserPaintCustomArguments]
@@ -1055,11 +1022,7 @@ void Main_Component::paint (Graphics& g)
     }
 
     {
-#if JUCE_ANDROID
-        const float x = 790.0f, y = 72.0f, width = 188.0f, height = 36.0f;
-#else
         const float x = 16.0f, y = 474.0f, width = 264.0f, height = 36.0f;
-#endif
         const Colour fillColour = Colour (0xff3c485f);
         //[UserPaintCustomArguments] Customize the painting arguments here..
         //[/UserPaintCustomArguments]
@@ -1068,11 +1031,7 @@ void Main_Component::paint (Graphics& g)
     }
 
     {
-#if JUCE_ANDROID
-        const float x = 790.0f, y = 160.0f, width = 188.0f, height = 36.0f;
-#else
         const float x = 300.0f, y = 474.0f, width = 188.0f, height = 36.0f;
-#endif
         const Colour fillColour = Colour (0x662e4c4d);
         //[UserPaintCustomArguments] Customize the painting arguments here..
         //[/UserPaintCustomArguments]
@@ -1081,11 +1040,7 @@ void Main_Component::paint (Graphics& g)
     }
 
     {
-#if JUCE_ANDROID
-        const float x = 790.0f, y = 316.0f, width = 188.0f, height = 128.0f;
-#else
         const float x = 504.0f, y = 450.0f, width = 270.0f, height = 60.0f;
-#endif
         const Colour fillColour = Colour (0x662e4c4d);
         //[UserPaintCustomArguments] Customize the painting arguments here..
         //[/UserPaintCustomArguments]
