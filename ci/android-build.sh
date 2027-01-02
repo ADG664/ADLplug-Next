@@ -112,5 +112,16 @@ for chip in OPL3 OPN2; do
   mkdir -p build/android-apk
   cp "$apk" "build/android-apk/$output.apk"
   unzip -t "build/android-apk/$output.apk" >/dev/null
+  # JUCE looks these up by name when the app starts.
+  lib=$(mktemp)
+  unzip -p "build/android-apk/$output.apk" lib/arm64-v8a/libjuce_jni.so >"$lib"
+  symbols=$("$ANDROID_HOME"/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm -D --defined-only "$lib")
+  for symbol in juce_CreateApplication JNI_OnLoad; do
+    if ! grep -q "$symbol" <<<"$symbols"; then
+      echo "error: $output does not export $symbol and cannot start" >&2
+      exit 1
+    fi
+  done
+  rm "$lib"
   echo "Built installable build/android-apk/$output.apk"
 done
