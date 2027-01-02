@@ -51,6 +51,10 @@ macro(adlplug_restore_upstream_flags)
   endforeach()
 endmacro()
 
+# The synthesis code cannot keep up with real time without optimisation, and
+# the APK is a debug build.
+add_compile_options(-O3)
+
 set(WITH_MIDI_SEQUENCER OFF CACHE BOOL "" FORCE)
 set(WITH_XMI_SUPPORT OFF CACHE BOOL "" FORCE)
 set(WITH_EMBEDDED_BANKS OFF CACHE BOOL "" FORCE)
@@ -100,7 +104,7 @@ if(ADLPLUG_ANDROID_CHIP STREQUAL "OPL3")
   target_include_directories(adlplug-opl3-core SYSTEM PRIVATE
     "${ADLPLUG_ANDROID_ROOT}/thirdparty/libADLMIDI/src/chips")
   target_link_libraries(ADLMIDI_static PRIVATE adlplug-opl3-core)
-  target_link_libraries(juce_jni PRIVATE ADLMIDI_static wopl)
+  target_link_libraries(juce_jni ADLMIDI_static wopl)
 else()
   set(ADLplug_NAME "OPNplug-Next")
   set(ADLplug_UPSTREAM_NAME "OPNplug")
@@ -129,7 +133,7 @@ else()
   set_target_properties(wopn PROPERTIES
     C_STANDARD 23 C_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON)
   target_include_directories(wopn SYSTEM PUBLIC "${ADLPLUG_ANDROID_ROOT}/thirdparty/libOPNMIDI/src")
-  target_link_libraries(juce_jni PRIVATE OPNMIDI_static wopn)
+  target_link_libraries(juce_jni OPNMIDI_static wopn)
 endif()
 
 if(ADLPLUG_ANDROID_CHIP STREQUAL "OPL3")
@@ -158,7 +162,7 @@ target_include_directories(mediaperch-resample PUBLIC
   "${ADLplug_MEDIAPERCH}/modules/dsp/resample"
   "${ADLplug_MEDIAPERCH}/modules/shared/transform")
 
-target_link_libraries(juce_jni PRIVATE mediaperch-resample)
+target_link_libraries(juce_jni mediaperch-resample)
 
 string(HEX "${ADLplug_PLUGIN_CODE}" ADLplug_PLUGIN_CODE_HEX)
 string(TOLOWER "${ADLplug_UPSTREAM_NAME}" ADLplug_UPSTREAM_VST2_NAME)
