@@ -31,6 +31,10 @@ export ANDROID_SDK_ROOT="$android_sdk"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 
 git submodule update --init --depth 1 --jobs 4
+# Offer Java's AudioTrack beside Oboe. Reversing it succeeds if it is applied.
+patch="$root/ci/android-juce-audiotrack.patch"
+git -C thirdparty/JUCE apply --reverse --check "$patch" 2>/dev/null ||
+  git -C thirdparty/JUCE apply "$patch"
 set +o pipefail
 yes | "$sdkmanager" --licenses >/dev/null
 set -o pipefail

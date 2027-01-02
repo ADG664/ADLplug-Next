@@ -8,9 +8,10 @@
 #include <array>
 #include <cmath>
 
-// An oscilloscope of what the synthesizer puts out. It starts the trace where
-// the wave rises through zero, so that a held note stands still, and scales it
-// to its peak, down to a floor below which silence stays a flat line.
+// An oscilloscope of what the synthesizer puts out, framed as the level bars
+// beside it are, and empty while there is silence, as they are. It starts the
+// trace where the wave rises through zero, so that a held note stands still.
+// Full scale is the height of the frame, as it is the length of a level bar.
 class Scope : public Component, private Timer {
 public:
     explicit Scope(const AdlplugAudioProcessor &proc) : proc_(proc)
@@ -22,10 +23,8 @@ public:
     void paint(Graphics &g) override
     {
         const Rectangle<float> area = getLocalBounds().toFloat();
-        g.setColour(Colour(0xff1b2428));
-        g.fillRoundedRectangle(area, 5.0f);
         g.setColour(Colour(0xff8e989b));
-        g.drawRoundedRectangle(area.reduced(0.5f), 5.0f, 1.0f);
+        g.drawRect(getLocalBounds(), 1);
 
         std::size_t start = 1;
         while (start < samples_.size() - shown && !(samples_[start - 1] < 0.0f && samples_[start] >= 0.0f))
@@ -33,14 +32,17 @@ public:
         if (start >= samples_.size() - shown)
             start = samples_.size() - shown;
 
-        float peak = 0.05f;
+        float peak = 0.0f;
         for (std::size_t i = start; i < start + shown; ++i)
             peak = std::max(peak, std::abs(samples_[i]));
+        if (peak < 1e-4f)
+            return;
 
         Path path;
         for (std::size_t i = 0; i < shown; ++i) {
             const float x = area.getX() + 2.0f + (area.getWidth() - 4.0f) * static_cast<float>(i) / (shown - 1);
-            const float y = area.getCentreY() - 0.45f * area.getHeight() * samples_[start + i] / peak;
+            const float y = area.getCentreY()
+                - 0.48f * area.getHeight() * jlimit(-1.0f, 1.0f, samples_[start + i]);
             if (i == 0)
                 path.startNewSubPath(x, y);
             else
